@@ -22,7 +22,9 @@ from PIL import Image, ImageColor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from glyphs import CATEGORIES, GLYPHS, LABELS, PLACE_LABELS, PLACES  # noqa: E402
+import night  # noqa: E402
 import places  # noqa: E402
+from night import Night  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT = os.path.join(ROOT, "Themes")
@@ -128,6 +130,17 @@ BASE_COLORS = {
     "red": "#f0504a",
     "orange": "#ff9a2e",
 }
+# The same folders for the dark appearance: deeper and a little muted, so they sit on a dark desktop
+# without glowing. Rendered to Themes/_base/dark/.
+BASE_COLORS_DARK = {
+    "blue": "#2f78c4",
+    "gray": "#6e6e78",
+    "green": "#2e9648",
+    "purple": "#8a45ab",
+    "yellow": "#c79c16",
+    "red": "#c23c37",
+    "orange": "#cc7622",
+}
 BACK = SHAPES["round"][0]
 FRONT = SHAPES["round"][1]
 
@@ -137,14 +150,15 @@ def _mix(hex_colour, other, t):
     return "#%02x%02x%02x" % tuple(round(x + (y - x) * t) for x, y in zip(a, b))
 
 
-def base_folder(colour):
-    c = BASE_COLORS[colour]
+def base_folder(colour, dark=False):
+    c = (BASE_COLORS_DARK if dark else BASE_COLORS)[colour]
+    lift, rim = (.18, .28) if dark else (.32, .5)
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{SIZE}" height="{SIZE}" viewBox="0 0 {SIZE} {SIZE}"><defs>{FILTERS}'
-            + lin("f", [(0, _mix(c, "#ffffff", .32)), (1, _mix(c, "#ffffff", .06))])
-            + lin("b", [(0, _mix(c, "#000000", .05)), (1, _mix(c, "#000000", .22))])
+            + lin("f", [(0, _mix(c, "#ffffff", lift)), (1, _mix(c, "#ffffff", .03 if dark else .06))])
+            + lin("b", [(0, _mix(c, "#000000", .05)), (1, _mix(c, "#000000", .3 if dark else .22))])
             + f'</defs><g filter="url(#fshadow)"><path d="{BACK}" fill="url(#b)"/>'
             f'<path d="{FRONT}" fill="url(#f)"/></g>'
-            f'<path d="M40 210Q40 180 68 180H444Q472 180 472 210" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="3"/>'
+            f'<path d="M40 210Q40 180 68 180H444Q472 180 472 210" fill="none" stroke="#fff" stroke-opacity="{rim}" stroke-width="3"/>'
             '</svg>')
 
 
@@ -311,7 +325,7 @@ def nineties(cat):
            '<rect x="164" y="232" width="178" height="22" fill="#00007a"/>'
            '<rect x="326" y="236" width="12" height="14" fill="#c0c0c0" stroke="#000" stroke-width="1.5"/>'
            '<rect x="164" y="258" width="178" height="126" fill="#fff" stroke="#808080" stroke-width="2"/>')
-    return art(cat, win, glyph="#000", gcenter=(253, 321), gsize=92, shadow=False)
+    return art(cat, win, glyph="#010101", gcenter=(253, 321), gsize=92, shadow=False)
 
 
 def aqua(cat):
@@ -324,36 +338,94 @@ def aqua(cat):
                + '<pattern id="ps" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="1.3" fill="#7aa9d8" opacity=".14"/></pattern>')
 
 
+def pickleball(cat, dark=False):
+    """A paddle with the symbol on its face and a perforated ball tucked against it. The dark version is a
+    night court under floodlights: a deep-blue paddle and a glowing ball."""
+    p = places.Pickleball.pal(dark)
+    paddle = ('<g transform="rotate(-18 244 300)">'
+              '<rect x="171" y="198" width="146" height="170" rx="54" fill="url(#pface)"/>'
+              f'<rect x="171" y="198" width="146" height="170" rx="54" fill="none" stroke="{p["edge"]}" stroke-width="9"/>'
+              f'<rect x="183" y="210" width="122" height="146" rx="44" fill="none" stroke="#fff" stroke-opacity="{.18 if dark else .3}" stroke-width="3"/>'
+              f'<path d="M226 366H262L258 380H230Z" fill="{p["edge"]}"/>'
+              f'<rect x="228" y="376" width="32" height="50" rx="9" fill="{p["grip"]}"/>'
+              + "".join(f'<path d="M228 {y}l32 -10" stroke="{p["tapec"]}" stroke-width="3" opacity=".6"/>' for y in (392, 406, 420))
+              + '</g>')
+    ball = places.pball(338, 374, 34, p["ball"], p["hole"], rot=12)
+    glow = ""
+    if dark:
+        glow = ('<radialGradient id="flood"><stop offset="0" stop-color="#eaff7c" stop-opacity=".5"/>'
+                '<stop offset="1" stop-color="#eaff7c" stop-opacity="0"/></radialGradient>')
+    defs = places.Pickleball.defs(p) + glow
+    top = (f'<circle cx="338" cy="374" r="62" fill="url(#flood)"/>' if dark else "") + f'<g filter="url(#oshadow)">{ball}</g>'
+    return art(cat, paddle, glyph=p["glyph"], gfilter="softglow" if dark else "gshadow", gcenter=(238, 280), gsize=86,
+               defs=defs, top=top)
+
+
+# `night` is the theme's dark-appearance palette (see night.py). Themes with `native_dark` draw their dark
+# version themselves instead.
 THEMES = [
     dict(id="winter-holiday", name="Winter Holiday", group="Holidays", build=winter,
-         description="A gift tag with holly on every folder."),
+         description="A gift tag with holly on every folder.",
+         night=Night(dim=.7, keep={"#ffd54a", "#ffe28a", "#ffe066"}, map={"#1f6b40": "#0f3a22", "#fff8ea": "#aab3c4"})),
     dict(id="halloween", name="Halloween", group="Holidays", build=halloween,
-         description="Jack-o'-lanterns with the symbol carved and candle-lit."),
+         description="Jack-o'-lanterns with the symbol carved and candle-lit.",
+         night=Night(dim=.6, tint="#1a1030", keep={"#fff6b0", "#ffb21a", "#ffe066", "#8cff5a", "#9dff6a", "#e3ffcf", "#c6ff7a",
+                                                    "#7cf04a", "#ff8a1c", *places.Halloween.lit})),
     dict(id="thanksgiving", name="Thanksgiving", group="Holidays", build=thanksgiving,
-         description="A turkey's feather fan behind a pilgrim buckle."),
+         description="A turkey's feather fan behind a pilgrim buckle.",
+         night=Night(dim=.62, tint="#22182a", keep={"#f6d568", "#ffe08a"})),
     dict(id="valentine", name="Valentine", group="Holidays", build=valentine,
-         description="Love letters sealed with a wax heart."),
+         description="Love letters sealed with a wax heart.",
+         night=Night(dim=.6, tint="#2a1026", map={"#fff4f7": "#8c6a7a", "#ffe4ea": "#ffd0dc"})),
     dict(id="harvest", name="Harvest", group="Holidays", build=harvest,
-         description="Wooden crates with branded symbols and a sheaf of wheat."),
+         description="Wooden crates with branded symbols and a sheaf of wheat.",
+         night=Night(dim=.6, map={"#4a2409": "#1e0e03"})),
     dict(id="scifi-hud", name="Sci-Fi HUD", group="Sci-Fi", build=scifi,
-         description="Riveted console screens with holographic symbols."),
+         description="Riveted console screens with holographic symbols.",
+         night=Night(dim=.55, tint="#081428", keep={"#7df7ff", "#45f0ff", "#3ddc84", "#ffc233", "#5ff0ff", *places.SciFi.holo})),
     dict(id="synthwave-84", name="Synthwave '84", group="80s", build=synthwave,
-         description="Cassette tapes with striped labels."),
+         description="Cassette tapes with striped labels.",
+         night=Night(dim=.62, tint="#1a0b2e", keep={"#ffcf4a", "#ff8a3d", "#f0478c", "#8a3de0"},
+                     map={"#fbf3e3": "#3a2f4a", "#2a2a33": "#ffd9f2"})),
     dict(id="neon-arcade", name="Neon Arcade", group="80s", build=neon,
-         description="Arcade cabinets with neon symbols on the screen."),
+         description="Arcade cabinets with neon symbols on the screen.",
+         night=Night(dim=.55, tint="#0c0a24", keep={"#ff4fd8", "#ffe36b", "#e23b3b", "#ffd23f", "#3ddc84"})),
     dict(id="green-phosphor", name="Green Phosphor CRT", group="Computer Retro", build=crt,
-         description="Beige terminals with a glowing green screen."),
+         description="Beige terminals with a glowing green screen.",
+         night=Night(dim=.5, tint="#10141a", keep={"#35ff6a", "#3ddc84"})),
     dict(id="8-bit-pixel", name="8-Bit Pixel", group="Computer Retro", build=pixel,
-         description="Chunky low-resolution pixel badges.", pixel=64),
+         description="Chunky low-resolution pixel badges.", pixel=64,
+         night=Night(dim=.58, tint="#141432", map={"#2b1600": "#120a00"})),
     dict(id="platinum-classic", name="Platinum Classic", group="OS Classics", build=platinum,
-         description="Bevelled grey plates in the style of late-90s desktops."),
+         description="Bevelled grey plates in the style of late-90s desktops.",
+         night=Night(dim=.75, mix=.06, invert=True, map={"#24244f": "#d7d7ff", "#15152b": "#0a0a12"})),
     dict(id="nineties-desktop", name="Nineties Desktop", group="OS Classics", build=nineties,
-         description="Little windows with title bars and hard shadows."),
+         description="Little windows with title bars and hard shadows.",
+         night=Night(dim=.75, mix=.06, invert=True, map={"#010101": "#f0f0f0", "#00007a": "#3a3aa8"})),
     dict(id="aqua-gloss", name="Aqua Gloss", group="OS Classics", build=aqua,
-         description="Glossy pinstriped gel badges from the early 2000s."),
+         description="Glossy pinstriped gel badges from the early 2000s.",
+         night=Night(dim=.7, mix=.05, invert=True, keep={"#5fd0ff", "#fffffe"}, map={"#1f6fd1": "#7cc0ff"})),
+    dict(id="pickleball", name="Pickleball", group="Sports", build=pickleball, native_dark=True,
+         description="Paddles and perforated balls; a floodlit night court in dark mode."),
 ]
 
+
+def theme_svg(theme, cat, dark):
+    """The artwork for one category in one appearance."""
+    if theme.get("native_dark"):
+        return theme["build"](cat, dark=dark)
+    svg = theme["build"](cat)
+    return night.apply(svg, theme["night"]) if dark else svg
+
+
+def place_svg(theme, place, dark):
+    if theme.get("native_dark"):
+        return places.build(theme["id"], place, dark=dark)
+    svg = places.build(theme["id"], place)
+    return night.apply(svg, theme["night"]) if dark else svg
+
 PREVIEW_BG = "#30333d"
+PREVIEW_BG_DARK = "#17181d"
 
 
 def pixelate(img, grid):
@@ -365,23 +437,25 @@ def pixelate(img, grid):
     return small.resize(img.size, Image.NEAREST)
 
 
-def composite(theme_id, cat, colour="blue"):
+def composite(theme_id, cat, colour="blue", dark=False):
     """What the app draws: the base folder in a tag colour with the theme's artwork on top.
     `cat` may also be "places/<place>", which is used as is."""
+    sub = "dark" if dark else ""
     if cat.startswith("places/"):
-        return Image.open(os.path.join(OUT, theme_id, f"{cat}.png")).convert("RGBA")
-    img = Image.open(os.path.join(OUT, "_base", f"{colour}.png")).convert("RGBA")
-    img.alpha_composite(Image.open(os.path.join(OUT, theme_id, f"{cat}.png")).convert("RGBA"))
+        return Image.open(os.path.join(OUT, theme_id, sub, f"{cat}.png")).convert("RGBA")
+    img = Image.open(os.path.join(OUT, "_base", sub, f"{colour}.png")).convert("RGBA")
+    img.alpha_composite(Image.open(os.path.join(OUT, theme_id, sub, f"{cat}.png")).convert("RGBA"))
     return img
 
 
-def contact_sheet(theme, cats, cols, cell, path, colours=None):
+def contact_sheet(theme, cats, cols, cell, path, colours=None, dark=False):
     rows = (len(cats) + cols - 1) // cols
     pad = cell // 8
-    sheet = Image.new("RGBA", (cols * cell + pad * 2, rows * cell + pad * 2), ImageColor.getrgb(PREVIEW_BG) + (255,))
+    bg = PREVIEW_BG_DARK if dark else PREVIEW_BG
+    sheet = Image.new("RGBA", (cols * cell + pad * 2, rows * cell + pad * 2), ImageColor.getrgb(bg) + (255,))
     for i, c in enumerate(cats):
         colour = colours[i % len(colours)] if colours else "blue"
-        icon = composite(theme["id"], c, colour).resize((cell, cell), Image.LANCZOS)
+        icon = composite(theme["id"], c, colour, dark).resize((cell, cell), Image.LANCZOS)
         sheet.alpha_composite(icon, (pad + (i % cols) * cell, pad + (i // cols) * cell))
     sheet.convert("RGB").save(path, optimize=True)
 
@@ -449,30 +523,36 @@ def main():
     wanted = set(sys.argv[1:])
     themes = [t for t in THEMES if not wanted or t["id"] in wanted]
 
-    os.makedirs(os.path.join(OUT, "_base"), exist_ok=True)
-    jobs = [{"svgtext": base_folder(c), "png": os.path.join(OUT, "_base", f"{c}.png"), "size": SIZE} for c in BASE_COLORS]
-    for t in themes:
-        os.makedirs(os.path.join(OUT, t["id"]), exist_ok=True)
-        jobs += [{"svgtext": t["build"](c), "png": os.path.join(OUT, t["id"], f"{c}.png"), "size": SIZE} for c in CATEGORIES]
-        os.makedirs(os.path.join(OUT, t["id"], "places"), exist_ok=True)
-        jobs += [{"svgtext": places.build(t["id"], p), "png": os.path.join(OUT, t["id"], "places", f"{p}.png"), "size": SIZE} for p in PLACES]
+    jobs = []
+    for dark in (False, True):
+        base = os.path.join(OUT, "_base", "dark" if dark else "")
+        os.makedirs(base, exist_ok=True)
+        jobs += [{"svgtext": base_folder(c, dark), "png": os.path.join(base, f"{c}.png"), "size": SIZE} for c in BASE_COLORS]
+        for t in themes:
+            d = os.path.join(OUT, t["id"], "dark" if dark else "")
+            os.makedirs(os.path.join(d, "places"), exist_ok=True)
+            jobs += [{"svgtext": theme_svg(t, c, dark), "png": os.path.join(d, f"{c}.png"), "size": SIZE} for c in CATEGORIES]
+            jobs += [{"svgtext": place_svg(t, p, dark), "png": os.path.join(d, "places", f"{p}.png"), "size": SIZE} for p in PLACES]
     render(jobs)
 
     for t in themes:
         d = os.path.join(OUT, t["id"])
-        for c in CATEGORIES + [f"places/{p}" for p in PLACES]:
-            p = os.path.join(d, f"{c}.png")
-            img = Image.open(p).convert("RGBA")
-            if t.get("pixel"):
-                img = pixelate(img, t["pixel"])
-            img.save(p, optimize=True)
+        for sub in ("", "dark"):
+            for c in CATEGORIES + [f"places/{p}" for p in PLACES]:
+                p = os.path.join(d, sub, f"{c}.png")
+                img = Image.open(p).convert("RGBA")
+                if t.get("pixel"):
+                    img = pixelate(img, t["pixel"])
+                img.save(p, optimize=True)
         meta = {k: t[k] for k in ("id", "name", "group", "description")}
-        meta.update(version=4, format="artwork", author="HyperIcon", categories=CATEGORIES, places=PLACES)
+        meta.update(version=5, format="artwork", author="HyperIcon", appearances=["light", "dark"],
+                    categories=CATEGORIES, places=PLACES)
         with open(os.path.join(d, "theme.json"), "w") as f:
             json.dump(meta, f, indent=2)
             f.write("\n")
-        contact_sheet(t, ["folder", "git", "documents", "places/boot-disk", "places/external-disk", "places/home"], 3, 128,
-                      os.path.join(d, "preview.png"))
+        cells = ["folder", "git", "documents", "places/boot-disk", "places/external-disk", "places/home"]
+        contact_sheet(t, cells, 3, 128, os.path.join(d, "preview.png"))
+        contact_sheet(t, cells, 3, 128, os.path.join(d, "preview-dark.png"), dark=True)
         print("built", t["id"])
 
     with open(os.path.join(OUT, "categories.json"), "w") as f:

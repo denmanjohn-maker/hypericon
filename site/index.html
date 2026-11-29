@@ -76,6 +76,13 @@ header.hero p.lead { max-width: 660px; margin: 18px auto 26px; font-size: 1.14re
 .popover .head small { color: #a6a9b8; }
 .switch { margin-left: auto; width: 34px; height: 20px; border-radius: 10px; background: var(--accent); position: relative; transition: background .3s; }
 .switch::after { content: ""; position: absolute; right: 2px; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; }
+.mode { display: flex; margin-left: auto; background: rgba(255,255,255,.08); border-radius: 7px; padding: 2px; gap: 2px; }
+.mode button { all: unset; cursor: pointer; font-size: 11px; padding: 3px 8px; border-radius: 5px; color: #c9ccd8; }
+.mode button[aria-pressed="true"] { background: rgba(255,255,255,.2); color: #fff; font-weight: 600; }
+.mode button:focus-visible { outline: 2px solid var(--accent); }
+.mode + .switch { margin-left: 10px; }
+.scene.dark { background: linear-gradient(160deg, #1c1e26 0%, #0f1014 70%); }
+.scene.dark .window { background: #14151b; }
 .picker { max-height: 372px; overflow: auto; padding: 10px 12px 12px; }
 .picker h4 { margin: 8px 0 6px; font-size: 10px; letter-spacing: .08em; color: #9093a3; font-weight: 650; }
 .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 8px; }
@@ -193,7 +200,7 @@ footer .wrap { display: flex; gap: 20px; flex-wrap: wrap; justify-content: space
           <div class="files" id="files"></div>
         </div>
         <div class="popover">
-          <div class="head"><div><strong id="active-name">Halloween</strong><small>1,284 folders themed</small></div><span class="switch" aria-hidden="true"></span></div>
+          <div class="head"><div><strong id="active-name">Halloween</strong><small>1,284 folders themed</small></div><div class="mode" role="group" aria-label="Icon appearance"><button type="button" data-mode="light" title="Light icons">Light</button><button type="button" data-mode="dark" title="Dark icons">Dark</button></div><span class="switch" aria-hidden="true"></span></div>
           <div class="picker" id="picker"></div>
           <div class="rows" aria-hidden="true"><div>Rescan Folders</div><div>Restore Original Icons…</div><div>Settings…</div></div>
         </div>
@@ -231,8 +238,8 @@ footer .wrap { display: flex; gap: 20px; flex-wrap: wrap; justify-content: space
 
   <section id="themes">
     <p class="kicker">Themes</p>
-    <h2>Thirteen themes. One click each.</h2>
-    <p class="sub">Each theme adds its own artwork to the folder: a carved pumpkin, a gift tag, a cassette tape, an arcade screen. The symbol on it tells you what is inside, and the folder keeps the colour you gave it. Every theme covers all 27 folder types, and draws its own artwork for your disks, home folder and favorites: a bubbling cauldron for Macintosh HD, a snow globe, a chrome boombox. Select one to try it on this page.</p>
+    <h2>Fourteen themes, light and dark. One click each.</h2>
+    <p class="sub">Each theme adds its own artwork to the folder: a carved pumpkin, a gift tag, a cassette tape, an arcade screen, a pickleball paddle. The symbol on it tells you what is inside, and the folder keeps the colour you gave it. Every theme covers all 27 folder types, and draws its own artwork for your disks, home folder and favorites: a bubbling cauldron for Macintosh HD, a snow globe, a chrome boombox. Each theme also has a dark version, and HyperIcon switches between them when your Mac changes between light and dark mode. Select one to try it on this page, and use the Light and Dark buttons in the panel above to compare.</p>
     <div class="gallery" id="gallery"></div>
   </section>
 
@@ -306,11 +313,16 @@ bash restore-icons.sh</pre>
     var i = cats.indexOf(cat);
     return (i % data.cols) / (data.cols - 1) * 100 + '% ' + Math.floor(i / data.cols) / (rows - 1) * 100 + '%';
   }
-  function sprite(id) { return 'url("assets/sprites/' + id + '.png")'; }
+  // Every theme has a light and a dark version, as in the app. The page starts in the visitor's own mode.
+  var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  try { var saved = localStorage.getItem('hypericon-appearance'); if (saved) dark = saved === 'dark'; } catch (e) {}
+  function suffix() { return dark ? '-dark' : ''; }
+  function sprite(id) { return 'url("assets/sprites/' + id + suffix() + '.png")'; }
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; }
-  function base(colour) { return 'url("assets/base/' + (colour || 'blue') + '.png")'; }
+  function base(colour) { return 'url("assets/base/' + (dark ? 'dark/' : '') + (colour || 'blue') + '.png")'; }
   // An icon is two layers, as in the app: the theme artwork over a plain folder in the tag colour.
   function paint(n, cat, themeId, colour) {
+    n.dataset.cat = cat; n.dataset.theme = themeId || ''; n.dataset.colour = colour || '';
     n.style.backgroundImage = (themeId ? sprite(themeId) : 'var(--sprite)') + ', ' + base(colour);
     n.style.backgroundSize = '900% 300%, 100% 100%';
     n.style.backgroundPosition = pos(cat) + ', 0 0';
@@ -319,9 +331,13 @@ bash restore-icons.sh</pre>
   function icon(cat, themeId, colour) { return paint(el(themeId ? 'i' : 'span', themeId ? '' : 'ico'), cat, themeId, colour); }
   // Disks, Home and favorites are whole icons with no folder underneath.
   var places = data.places.map(function (p) { return p.id; });
+  function paintPlace(n) {
+    n.style.backgroundImage = 'url("assets/sprites/' + n.dataset.theme + '-places' + suffix() + '.png")';
+  }
   function placeIcon(place, themeId) {
     var n = el('i'), i = places.indexOf(place);
-    n.style.backgroundImage = 'url("assets/sprites/' + themeId + '-places.png")';
+    n.dataset.place = place; n.dataset.theme = themeId;
+    paintPlace(n);
     n.style.backgroundSize = places.length * 100 + '% 100%';
     n.style.backgroundPosition = i / (places.length - 1) * 100 + '% 0';
     n.title = data.places[i].label;
@@ -377,9 +393,23 @@ bash restore-icons.sh</pre>
     g.appendChild(strip); g.appendChild(meta); gallery.appendChild(g); buttons.push(g);
   });
 
+  var current = null;
+  var modeButtons = [].slice.call(document.querySelectorAll('.mode button'));
+  function setMode(isDark, remember) {
+    dark = isDark;
+    document.querySelectorAll('[data-cat]').forEach(function (n) { paint(n, n.dataset.cat, n.dataset.theme || null, n.dataset.colour || null); });
+    document.querySelectorAll('[data-place]').forEach(paintPlace);
+    if (current) document.documentElement.style.setProperty('--sprite', sprite(current));
+    document.querySelector('.scene').classList.toggle('dark', dark);
+    modeButtons.forEach(function (b) { b.setAttribute('aria-pressed', (b.dataset.mode === 'dark') === dark ? 'true' : 'false'); });
+    if (remember) { try { localStorage.setItem('hypericon-appearance', dark ? 'dark' : 'light'); } catch (e) {} }
+  }
+  modeButtons.forEach(function (b) { b.addEventListener('click', function () { setMode(b.dataset.mode === 'dark', true); }); });
+
   function select(id, scroll) {
     var t = data.themes.filter(function (x) { return x.id === id; })[0] || data.themes[0];
     var root = document.documentElement.style;
+    current = t.id;
     root.setProperty('--sprite', sprite(t.id));
     document.getElementById('active-name').textContent = t.name;
     buttons.forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.id === t.id ? 'true' : 'false'); });
@@ -391,6 +421,7 @@ bash restore-icons.sh</pre>
   var initial = new URLSearchParams(location.search).get('theme');
   if (!initial) { try { initial = localStorage.getItem('hypericon-theme'); } catch (e) {} }
   select(initial || 'halloween', false);
+  setMode(dark, false);
 })();
 </script>
 </body>

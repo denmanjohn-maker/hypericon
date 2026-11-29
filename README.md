@@ -17,8 +17,9 @@ A macOS menu bar utility that gives every folder an icon based on its contents,<
 ## What it does
 
 - **Content-aware icons.** A folder with a `.git` directory gets a Git icon, a Node project gets a Node icon, a folder that is mostly PDFs gets a PDF icon. You never assign icons by hand.
-- **One-click themes.** Thirteen themes ship with the app, each covering all 27 folder types. A theme adds artwork to the folder (a carved pumpkin, a gift tag, a cassette tape) whose symbol shows what is inside.
+- **One-click themes.** Fourteen themes ship with the app, each covering all 27 folder types. A theme adds artwork to the folder (a carved pumpkin, a gift tag, a cassette tape) whose symbol shows what is inside.
 - **Disks, Home and favorites too.** Each theme draws its own artwork for your disks, your home folder and the Finder favorites: Halloween turns Macintosh HD into a bubbling cauldron and a USB stick into a coffin, while Winter Holiday gives you a snow globe and a wrapped present.
+- **Light and dark.** Every theme has a light and a dark version. HyperIcon follows your Mac's light or dark mode and redraws your icons when it changes, or you can pin either one in **Settings → Appearance**.
 - **Your colours.** Themes never set the folder colour. Each folder is drawn in the colour of its Finder tag, and its icon follows when you change the tag.
 - **Stays current.** HyperIcon watches your home folder and updates an icon within seconds of its contents changing.
 - **Fully reversible.** Every change is journaled before it is made. One click puts every folder back.
@@ -43,6 +44,9 @@ Requires macOS 14 or later. Runs on Apple silicon and Intel.
 | Platinum Classic | A bevelled grey plate in late-90s desktop style |
 | Nineties Desktop | A little window with a title bar and a hard shadow |
 | Aqua Gloss | A glossy pinstriped gel badge |
+| Pickleball | A paddle with the symbol on its face and a perforated ball |
+
+In dark mode each theme switches to a night palette: darker folders, deeper colours, and lights that still glow (candle-lit pumpkins, neon, CRT screens). Pickleball moves to a floodlit night court.
 
 | | |
 | --- | --- |
@@ -67,6 +71,7 @@ Each one is a setting under **Settings → Disks & favorites**:
 
 | Setting | Default | Notes |
 | --- | --- | --- |
+| Appearance (Settings → Appearance) | Match System | Light, Dark, or follow macOS. Switching redraws every themed icon in the background; Macintosh HD keeps the version it had when the theme was applied, so it never asks for your password on a switch. |
 | Theme favorite folders | On | Desktop, Documents, Downloads, Pictures, Music, Movies and `/Applications`. Folders inside them still get content icons. `/Applications` is only changed if your account is an administrator. |
 | Theme my home folder | On | |
 | Theme external and USB drives | On | Applied when a drive is connected. A drive that is unplugged when you restore is put back the next time you connect it. Read-only disks and Time Machine disks are skipped. |

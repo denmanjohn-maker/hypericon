@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Builds the website's theme assets from Themes/: one artwork sprite sheet per theme, one sheet of each
-theme's place icons (disks, Home and favorites), the plain folders in each tag colour (assets/base/), and themes.js."""
+theme's place icons (disks, Home and favorites), the plain folders in each tag colour (assets/base/), and themes.js.
+Each sheet also has a dark version (`<id>-dark.png`, `<id>-places-dark.png`, assets/base/dark/)."""
 import json
 import os
 
@@ -10,12 +11,15 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 THEMES = os.path.join(ROOT, "Themes")
 ASSETS = os.path.join(ROOT, "site", "assets")
 CELL, COLS = 128, 9
-GROUPS = ["Holidays", "Sci-Fi", "80s", "Computer Retro", "OS Classics"]
+GROUPS = ["Holidays", "Sci-Fi", "80s", "Computer Retro", "OS Classics", "Sports"]
+APPEARANCES = (("", ""), ("dark", "-dark"))   # (folder in Themes/, suffix on the site)
 
-os.makedirs(os.path.join(ASSETS, "base"), exist_ok=True)
-for name in sorted(os.listdir(os.path.join(THEMES, "_base"))):
-    Image.open(os.path.join(THEMES, "_base", name)).convert("RGBA").resize((CELL, CELL), Image.LANCZOS).save(
-        os.path.join(ASSETS, "base", name), optimize=True)
+for sub, _ in APPEARANCES:
+    src = os.path.join(THEMES, "_base", sub)
+    os.makedirs(os.path.join(ASSETS, "base", sub), exist_ok=True)
+    for name in sorted(n for n in os.listdir(src) if n.endswith(".png")):
+        Image.open(os.path.join(src, name)).convert("RGBA").resize((CELL, CELL), Image.LANCZOS).save(
+            os.path.join(ASSETS, "base", sub, name), optimize=True)
 
 categories = json.load(open(os.path.join(THEMES, "categories.json")))
 ids = [c["id"] for c in categories]
@@ -27,20 +31,20 @@ for name in sorted(os.listdir(THEMES)):
     if name.startswith("_") or not os.path.exists(manifest_path):
         continue
     manifest = json.load(open(manifest_path))
-    rows = (len(ids) + COLS - 1) // COLS
-    sheet = Image.new("RGBA", (COLS * CELL, rows * CELL), (0, 0, 0, 0))
-    for i, cat in enumerate(ids):
-        resample = Image.NEAREST if name == "8-bit-pixel" else Image.LANCZOS
-        icon = Image.open(os.path.join(THEMES, name, f"{cat}.png")).convert("RGBA").resize((CELL, CELL), resample)
-        sheet.paste(icon, ((i % COLS) * CELL, (i // COLS) * CELL))
-    sheet.save(os.path.join(ASSETS, "sprites", f"{name}.png"), optimize=True)
-    # Place icons are whole icons (no folder underneath), in one row.
-    strip = Image.new("RGBA", (len(place_ids) * CELL, CELL), (0, 0, 0, 0))
-    for i, place in enumerate(place_ids):
-        resample = Image.NEAREST if name == "8-bit-pixel" else Image.LANCZOS
-        icon = Image.open(os.path.join(THEMES, name, "places", f"{place}.png")).convert("RGBA").resize((CELL, CELL), resample)
-        strip.paste(icon, (i * CELL, 0))
-    strip.save(os.path.join(ASSETS, "sprites", f"{name}-places.png"), optimize=True)
+    resample = Image.NEAREST if name == "8-bit-pixel" else Image.LANCZOS
+    for sub, suffix in APPEARANCES:
+        rows = (len(ids) + COLS - 1) // COLS
+        sheet = Image.new("RGBA", (COLS * CELL, rows * CELL), (0, 0, 0, 0))
+        for i, cat in enumerate(ids):
+            icon = Image.open(os.path.join(THEMES, name, sub, f"{cat}.png")).convert("RGBA").resize((CELL, CELL), resample)
+            sheet.paste(icon, ((i % COLS) * CELL, (i // COLS) * CELL))
+        sheet.save(os.path.join(ASSETS, "sprites", f"{name}{suffix}.png"), optimize=True)
+        # Place icons are whole icons (no folder underneath), in one row.
+        strip = Image.new("RGBA", (len(place_ids) * CELL, CELL), (0, 0, 0, 0))
+        for i, place in enumerate(place_ids):
+            icon = Image.open(os.path.join(THEMES, name, sub, "places", f"{place}.png")).convert("RGBA").resize((CELL, CELL), resample)
+            strip.paste(icon, (i * CELL, 0))
+        strip.save(os.path.join(ASSETS, "sprites", f"{name}-places{suffix}.png"), optimize=True)
     themes.append({k: manifest[k] for k in ("id", "name", "group", "description")})
 
 themes.sort(key=lambda t: (GROUPS.index(t["group"]) if t["group"] in GROUPS else 99, t["name"]))

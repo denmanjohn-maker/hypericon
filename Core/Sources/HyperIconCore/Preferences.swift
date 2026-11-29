@@ -50,6 +50,8 @@ public struct Preferences: Codable, Equatable, Sendable {
     /// The startup-disk change ("off" or a theme ID) whose password prompt was cancelled. It is not asked
     /// again, even after a relaunch, until the user picks another theme or turns the setting back on.
     public var declinedBootDiskChange: String?
+    /// Which version of the theme's artwork to use. `.system` follows macOS light and dark mode.
+    public var appearance: AppearancePreference = .system
 
     public init() {}
 
@@ -68,6 +70,7 @@ public struct Preferences: Codable, Equatable, Sendable {
         themeNetworkDisks = try c.decodeIfPresent(Bool.self, forKey: .themeNetworkDisks) ?? false
         themeBootDisk = try c.decodeIfPresent(Bool.self, forKey: .themeBootDisk) ?? false
         declinedBootDiskChange = try c.decodeIfPresent(String.self, forKey: .declinedBootDiskChange)
+        appearance = (try? c.decodeIfPresent(AppearancePreference.self, forKey: .appearance)) ?? .system
     }
 
     public static func load(from url: URL) -> Preferences {

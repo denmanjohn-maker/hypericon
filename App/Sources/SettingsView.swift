@@ -15,6 +15,19 @@ struct SettingsView: View {
                 Stepper("Theme folders up to \(model.preferences.maxDepth) levels below your home folder",
                         value: Binding(get: { model.preferences.maxDepth }, set: { model.setMaxDepth($0) }), in: 1...8)
             }
+            Section("Appearance") {
+                Picker("Icon style", selection: Binding(get: { model.preferences.appearance }, set: { model.setAppearance($0) })) {
+                    Text("Match System").tag(AppearancePreference.system)
+                    Text("Light").tag(AppearancePreference.light)
+                    Text("Dark").tag(AppearancePreference.dark)
+                }
+                .pickerStyle(.segmented)
+                Text("Every theme has a light and a dark version. With Match System, icons switch when macOS changes "
+                     + "between light and dark mode. Macintosh HD keeps the version it had when the theme was applied, "
+                     + "so switching never asks for your password.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             Section("Colour") {
                 Toggle("Use each folder's tag colour", isOn: Binding(get: { model.preferences.matchTagColor },
                                                                      set: { model.setMatchTagColor($0) }))
@@ -83,7 +96,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 480, height: 640)
+        .frame(width: 480, height: 700)
     }
 
     private func placeToggle(_ title: String, _ option: WritableKeyPath<Preferences, Bool>) -> some View {

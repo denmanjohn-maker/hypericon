@@ -34,6 +34,7 @@ public final class Engine {
     private let stateLock = NSLock()
     private var _settings: Preferences
     private var _status = EngineStatus()
+    private var _systemAppearance: Appearance = .light
     private var generation = 0
 
     /// Home-level folders whose purpose is fixed regardless of what is in them.
@@ -101,6 +102,34 @@ public final class Engine {
         onStatus?(snapshot)
     }
 
+    /// Whether macOS is in light or dark mode. Set by the app; the engine itself does not look.
+    public var systemAppearance: Appearance {
+        stateLock.lock()
+        defer { stateLock.unlock() }
+        return _systemAppearance
+    }
+
+    /// The appearance icons are drawn in right now: the user's choice, or macOS's when they follow the system.
+    public var appearance: Appearance {
+        stateLock.lock()
+        defer { stateLock.unlock() }
+        return _settings.appearance.resolve(system: _systemAppearance)
+    }
+
+    /// Tells the engine macOS switched between light and dark mode. Returns true if that changes the icons'
+    /// appearance, in which case call `applyAll()` to redraw them. Like a settings change, it stops a scan in
+    /// progress so it does not finish in the old appearance.
+    @discardableResult
+    public func setSystemAppearance(_ value: Appearance) -> Bool {
+        stateLock.lock()
+        let before = _settings.appearance.resolve(system: _systemAppearance)
+        _systemAppearance = value
+        let changed = _settings.appearance.resolve(system: value) != before
+        if changed { generation += 1 }
+        stateLock.unlock()
+        return changed
+    }
+
     private var currentGeneration: Int {
         stateLock.lock()
         defer { stateLock.unlock() }
@@ -110,15 +139,28 @@ public final class Engine {
     private struct Context {
         let settings: Preferences
         let theme: Theme
+        let appearance: Appearance
+        /// The settings generation this context was made in. Work for an older generation is stale: settings or the
+        /// appearance changed since, and a newer scan is queued.
+        let generation: Int
         let classifier: Classifier
         let scanner: FolderScanner
+
+        /// False once settings or the appearance changed after this context was made.
+        func isCurrent(_ engine: Engine) -> Bool { engine.currentGeneration == generation }
     }
 
     private func makeContext() -> Context? {
-        let settings = self.settings
+        // Settings, appearance and generation are read together, so a switch that lands while the context is being
+        // made can't give old settings a new generation (which would stop the switch from cancelling this work).
+        stateLock.lock()
+        let settings = _settings
+        let appearance = settings.appearance.resolve(system: _systemAppearance)
+        let generation = self.generation
+        stateLock.unlock()
         guard !settings.paused, let id = settings.themeID, let theme = themes.first(where: { $0.id == id }) else { return nil }
         let rules = RuleSet.load(overridesAt: paths.rules)
-        return Context(settings: settings, theme: theme,
+        return Context(settings: settings, theme: theme, appearance: appearance, generation: generation,
                        classifier: Classifier(rules: rules, preferGit: settings.preferGit),
                        scanner: FolderScanner(home: home, maxDepth: settings.maxDepth, skipNames: Set(rules.skipNames),
                                         excludedPaths: settings.excludedPaths))
@@ -138,7 +180,7 @@ public final class Engine {
             syncDisks(context: nil, includeBootDisk: false)
             return
         }
-        let started = currentGeneration
+        let started = context.generation
         setStatus { $0.activity = .scanning }
         var seen = Set<String>()
         var processed = 0
@@ -216,12 +258,13 @@ public final class Engine {
     /// Returns true if the folder's icon was changed.
     @discardableResult
     private func apply(to folder: URL, context: Context) -> Bool {
-        if let place = favoritePlace(for: folder, context: context), let icon = context.theme.placeIconURL(for: place) {
+        if let place = favoritePlace(for: folder, context: context),
+           let icon = context.theme.placeIconURL(for: place, appearance: context.appearance) {
             return set({ icon }, on: .folder(folder), category: .folder, place: place, color: nil, context: context)
         }
         let category = resolveCategory(for: folder, context: context)
         let color = context.settings.matchTagColor ? FolderColor.of(folder) : .blue
-        return set({ self.finishedIcon(for: category, color: color, theme: context.theme) }, on: .folder(folder),
+        return set({ self.finishedIcon(for: category, color: color, theme: context.theme, appearance: context.appearance) }, on: .folder(folder),
                    category: category, place: nil, color: color, context: context)
     }
 
@@ -244,7 +287,8 @@ public final class Engine {
         let hasIcon = setter.hasCustomIcon(target.url)
         let mountPath = target.volumeUUID == nil ? nil : target.url.path
         if let existing, existing.themeID == context.theme.id, existing.category == category, existing.place == place,
-           existing.color == color, existing.mountPath == mountPath, existing.pendingRestore != true, hasIcon {
+           existing.color == color, existing.mountPath == mountPath, existing.pendingRestore != true,
+           (existing.appearance ?? .light) == context.appearance, hasIcon {
             return false
         }
         if let uuid = target.volumeUUID {
@@ -264,6 +308,7 @@ public final class Engine {
         entry.volumeUUID = target.volumeUUID
         entry.mountPath = mountPath
         entry.pendingRestore = nil
+        entry.appearance = context.appearance
         entry.date = Date()
 
         if existing == nil, hasIcon, !Xattr.has(appliedAttribute, on: target.url) {
@@ -279,7 +324,14 @@ public final class Engine {
 
         journal.record(entry)
         guard setter.setIcon(icon, for: target.url) else {
-            if existing == nil { undoBookkeeping(entry) }
+            if var previous = existing {
+                // The old icon is still there, so the journal must say so; otherwise later scans would think this
+                // target is up to date and never retry. Keep any Git exclude that was just added.
+                previous.gitExclude = entry.gitExclude
+                journal.record(previous)
+            } else {
+                undoBookkeeping(entry)
+            }
             if let uuid = target.volumeUUID { failedVolumes[uuid] = currentGeneration }
             return false
         }
@@ -296,7 +348,7 @@ public final class Engine {
             places.append((applications.canonicalFolder, .applications, context.settings.themeFavorites))
         }
         for (url, place, enabled) in places where enabled && !context.scanner.isExcluded(url.path) {
-            guard let icon = context.theme.placeIconURL(for: place) else { continue }
+            guard let icon = context.theme.placeIconURL(for: place, appearance: context.appearance) else { continue }
             // /Applications is only writable by administrators; for anyone else this quietly does nothing.
             set({ icon }, on: .folder(url), category: .folder, place: place, color: nil, context: context)
             if journal[url.path] != nil { seen.insert(url.path) }
@@ -314,7 +366,7 @@ public final class Engine {
         default: enabled = false
         }
         if let url, context.scanner.isExcluded(url.canonicalFolder.path) { return nil }
-        return enabled ? context.theme.placeIconURL(for: place) : nil
+        return enabled ? context.theme.placeIconURL(for: place, appearance: context.appearance) : nil
     }
 
     /// The kinds of disk that are themed in `settings`.
@@ -357,6 +409,8 @@ public final class Engine {
             }
             if let context {
                 for volume in mounted {
+                    // Settings or the appearance changed during this scan: leave disks to the scan that follows.
+                    guard context.isCurrent(self) else { break }
                     guard let icon = diskIcon(for: volume.place, at: volume.url, context: context) else { continue }
                     set({ icon }, on: .volume(volume), category: .folder, place: volume.place, color: nil, context: context)
                 }
@@ -370,7 +424,9 @@ public final class Engine {
     /// Themes or restores the startup disk. Each change asks for a password, so it only happens when the wanted
     /// icon differs from what was applied, and a cancelled prompt is not repeated until settings change.
     private func syncBootDisk(context: Context) {
-        guard let boot = system.bootDisk else { return }
+        // Stale work must not set the startup disk: a later scan in the new appearance would see a matching theme
+        // and leave it as it is.
+        guard let boot = system.bootDisk, context.isCurrent(self) else { return }
         let existing = journal[Self.bootDiskKey]
         let icon = diskIcon(for: .bootDisk, at: nil, context: context)
         let wanted = icon == nil ? "off" : context.theme.id
@@ -391,6 +447,7 @@ public final class Engine {
             entry.backup = name
         }
         entry.themeID = context.theme.id
+        entry.appearance = context.appearance
         entry.date = Date()
         journal.record(entry)
         guard boot.setIcon(icon, restoring: nil) else {
@@ -401,10 +458,11 @@ public final class Engine {
     }
 
     /// The finished icon: the theme's artwork drawn on a plain folder in `color`.
-    private func finishedIcon(for category: FolderCategory, color: FolderColor, theme: Theme) -> URL? {
-        guard let artwork = theme.iconURL(for: category) else { return nil }
-        let destination = paths.cache.appendingPathComponent("\(theme.id)/\(color.rawValue)/\(artwork.lastPathComponent)")
-        return IconComposer.compose(base: theme.baseFolderURL(for: color), artwork: artwork, to: destination)
+    private func finishedIcon(for category: FolderCategory, color: FolderColor, theme: Theme, appearance: Appearance) -> URL? {
+        guard let artwork = theme.iconURL(for: category, appearance: appearance) else { return nil }
+        let destination = paths.cache.appendingPathComponent(
+            "\(theme.id)/\(appearance.rawValue)/\(color.rawValue)/\(artwork.lastPathComponent)")
+        return IconComposer.compose(base: theme.baseFolderURL(for: color, appearance: appearance), artwork: artwork, to: destination)
     }
 
     // MARK: restoring

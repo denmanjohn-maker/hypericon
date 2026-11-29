@@ -3,9 +3,13 @@
   "name": "Platinum Classic",
   "group": "OS Classics",
   "description": "Bevelled grey plates in the style of late-90s desktops.",
-  "version": 4,
+  "version": 5,
   "format": "artwork",
   "author": "HyperIcon",
+  "appearances": [
+    "light",
+    "dark"
+  ],
   "categories": [
     "folder",
     "git",

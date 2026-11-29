@@ -12,7 +12,7 @@ final class FakeIconSetter: IconSetter {
     @discardableResult
     func setIcon(_ imageURL: URL?, for folder: URL) -> Bool {
         if imageURL != nil { setCounts[folder, default: 0] += 1 }
-        if failing.contains(folder) { return false }
+        if failing.contains(where: { $0.standardizedFileURL.path == folder.standardizedFileURL.path }) { return false }
         let file = folder.appendingPathComponent(iconFileName)
         try? FileManager.default.removeItem(at: file)
         guard let imageURL else { return true }
@@ -71,8 +71,11 @@ final class FakeVolumes: VolumeListing {
     var volumes: [MountedVolume] = []
     /// The kinds asked for on each call, so tests can check disks are not looked at needlessly.
     var requests: [Set<Place>] = []
+    /// Runs on each call, before answering, so a test can change things while a scan is in progress.
+    var onMounted: (() -> Void)?
     func mounted(kinds: Set<Place>) -> [MountedVolume] {
         requests.append(kinds)
+        onMounted?()
         return volumes.filter { kinds.contains($0.place) }
     }
 }
