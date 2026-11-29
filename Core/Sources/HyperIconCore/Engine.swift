@@ -140,15 +140,27 @@ public final class Engine {
         let settings: Preferences
         let theme: Theme
         let appearance: Appearance
+        /// The settings generation this context was made in. Work for an older generation is stale: settings or the
+        /// appearance changed since, and a newer scan is queued.
+        let generation: Int
         let classifier: Classifier
         let scanner: FolderScanner
+
+        /// False once settings or the appearance changed after this context was made.
+        func isCurrent(_ engine: Engine) -> Bool { engine.currentGeneration == generation }
     }
 
     private func makeContext() -> Context? {
-        let settings = self.settings
+        // Settings, appearance and generation are read together, so a switch that lands while the context is being
+        // made can't give old settings a new generation (which would stop the switch from cancelling this work).
+        stateLock.lock()
+        let settings = _settings
+        let appearance = settings.appearance.resolve(system: _systemAppearance)
+        let generation = self.generation
+        stateLock.unlock()
         guard !settings.paused, let id = settings.themeID, let theme = themes.first(where: { $0.id == id }) else { return nil }
         let rules = RuleSet.load(overridesAt: paths.rules)
-        return Context(settings: settings, theme: theme, appearance: settings.appearance.resolve(system: systemAppearance),
+        return Context(settings: settings, theme: theme, appearance: appearance, generation: generation,
                        classifier: Classifier(rules: rules, preferGit: settings.preferGit),
                        scanner: FolderScanner(home: home, maxDepth: settings.maxDepth, skipNames: Set(rules.skipNames),
                                         excludedPaths: settings.excludedPaths))
@@ -168,7 +180,7 @@ public final class Engine {
             syncDisks(context: nil, includeBootDisk: false)
             return
         }
-        let started = currentGeneration
+        let started = context.generation
         setStatus { $0.activity = .scanning }
         var seen = Set<String>()
         var processed = 0
@@ -312,7 +324,14 @@ public final class Engine {
 
         journal.record(entry)
         guard setter.setIcon(icon, for: target.url) else {
-            if existing == nil { undoBookkeeping(entry) }
+            if var previous = existing {
+                // The old icon is still there, so the journal must say so; otherwise later scans would think this
+                // target is up to date and never retry. Keep any Git exclude that was just added.
+                previous.gitExclude = entry.gitExclude
+                journal.record(previous)
+            } else {
+                undoBookkeeping(entry)
+            }
             if let uuid = target.volumeUUID { failedVolumes[uuid] = currentGeneration }
             return false
         }
@@ -390,6 +409,8 @@ public final class Engine {
             }
             if let context {
                 for volume in mounted {
+                    // Settings or the appearance changed during this scan: leave disks to the scan that follows.
+                    guard context.isCurrent(self) else { break }
                     guard let icon = diskIcon(for: volume.place, at: volume.url, context: context) else { continue }
                     set({ icon }, on: .volume(volume), category: .folder, place: volume.place, color: nil, context: context)
                 }
@@ -403,7 +424,9 @@ public final class Engine {
     /// Themes or restores the startup disk. Each change asks for a password, so it only happens when the wanted
     /// icon differs from what was applied, and a cancelled prompt is not repeated until settings change.
     private func syncBootDisk(context: Context) {
-        guard let boot = system.bootDisk else { return }
+        // Stale work must not set the startup disk: a later scan in the new appearance would see a matching theme
+        // and leave it as it is.
+        guard let boot = system.bootDisk, context.isCurrent(self) else { return }
         let existing = journal[Self.bootDiskKey]
         let icon = diskIcon(for: .bootDisk, at: nil, context: context)
         let wanted = icon == nil ? "off" : context.theme.id

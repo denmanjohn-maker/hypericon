@@ -290,6 +290,9 @@ final class EngineTests: TempDirTestCase {
         XCTAssertFalse(art.path.contains("/dark/"))
         XCTAssertNil(theme.placeIconURL(for: .home, appearance: .dark))
         XCTAssertTrue(theme.previewURL(for: .dark).path.hasSuffix("/plain/preview.png"))
+        // Its folder has no `_base`, so the plain folders come from the bundled themes.
+        XCTAssertTrue(theme.baseFolderURL(for: .blue)?.path.hasSuffix("/Themes/_base/blue.png") == true)
+        XCTAssertTrue(theme.baseFolderURL(for: .blue, appearance: .dark)?.path.hasSuffix("/Themes/_base/dark/blue.png") == true)
 
         let engine = Engine(paths: AppPaths(base: root.appendingPathComponent("support", isDirectory: true)),
                             themeStore: store, setter: setter, home: home)
@@ -455,6 +458,49 @@ final class EngineTests: TempDirTestCase {
         XCTAssertEqual(report.pending, 0)
         XCTAssertNil(boot.calls.last!)
         XCTAssertNil(engine.journal["volume:boot"])
+    }
+
+    func testAFailedRedrawIsRetried() {
+        let engine = makeEngine()
+        engine.update { $0.themeID = "halloween" }
+        engine.applyAllNow()
+        let album = folder("Music/Album")
+        XCTAssertEqual(engine.journal[album.path]?.appearance, .light)
+
+        // Setting the dark icon fails: the light icon is still there, and the journal says so.
+        setter.failing = [album]
+        engine.setSystemAppearance(.dark)
+        engine.applyAllNow()
+        XCTAssertEqual(engine.journal[album.path]?.appearance, .light)
+        XCTAssertTrue(iconPath(album).contains("/halloween/light/"))
+
+        // The next scan tries again.
+        setter.failing = []
+        engine.applyAllNow()
+        XCTAssertEqual(engine.journal[album.path]?.appearance, .dark)
+        XCTAssertTrue(iconPath(album).contains("/halloween/dark/"), iconPath(album))
+    }
+
+    func testAScanOvertakenByAnAppearanceSwitchLeavesTheStartupDiskAlone() {
+        let boot = FakeBootDisk()
+        let volumes = FakeVolumes()
+        let engine = makeEngine(system: SystemPlaces(volumes: volumes, bootDisk: boot))
+        engine.update {
+            $0.themeID = "pickleball"
+            $0.themeBootDisk = true
+        }
+        // macOS switches to dark while the scan is finishing up.
+        volumes.onMounted = { [weak engine] in
+            engine?.setSystemAppearance(.dark)
+            volumes.onMounted = nil
+        }
+        engine.applyAllNow()
+        XCTAssertEqual(boot.calls.count, 0, "the stale light scan must not set the startup disk")
+
+        // The scan queued by the switch sets it, in dark.
+        engine.applyAllNow()
+        XCTAssertEqual(boot.calls.count, 1)
+        XCTAssertTrue(boot.calls[0]?.path.hasSuffix("/pickleball/dark/places/boot-disk.png") == true, boot.calls.first??.path ?? "")
     }
 
     func testBootDiskKeepsItsVersionWhenTheAppearanceChanges() {

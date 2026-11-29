@@ -7,6 +7,9 @@ public struct Theme: Identifiable, Equatable, Sendable {
     public let summary: String
     public let accent: String
     public let directory: URL
+    /// Theme folders (the bundled one and the user's) whose `_base` holds the plain folders drawn under the
+    /// artwork. A theme in the user's folder uses the bundled `_base`.
+    public internal(set) var baseDirectories: [URL] = []
 
     /// The first of `names` (paths relative to `root`) that exists, looking in the `dark/` subfolder first for
     /// the dark appearance. A theme without dark artwork, or missing one file of it, uses its light file instead.
@@ -44,8 +47,15 @@ public struct Theme: Identifiable, Equatable, Sendable {
 
     /// The plain folder drawn under every theme's artwork, from the `_base` directory next to the themes.
     public func baseFolderURL(for color: FolderColor, appearance: Appearance = .light) -> URL? {
-        Self.find(["\(color.rawValue).png", "\(FolderColor.blue.rawValue).png"],
-                  in: directory.deletingLastPathComponent().appendingPathComponent("_base", isDirectory: true), appearance: appearance)
+        let roots = [directory.deletingLastPathComponent()] + baseDirectories
+        for root in roots {
+            let base = root.appendingPathComponent("_base", isDirectory: true)
+            guard FileManager.default.fileExists(atPath: base.path) else { continue }
+            if let url = Self.find(["\(color.rawValue).png", "\(FolderColor.blue.rawValue).png"], in: base, appearance: appearance) {
+                return url
+            }
+        }
+        return nil
     }
 }
 
@@ -77,7 +87,8 @@ public struct ThemeStore: Sendable {
                       let manifest = try? JSONDecoder().decode(Manifest.self, from: data),
                       fm.fileExists(atPath: dir.appendingPathComponent("folder.png").path) else { continue }
                 byID[manifest.id] = Theme(id: manifest.id, name: manifest.name, group: manifest.group ?? "Custom",
-                                          summary: manifest.description ?? "", accent: manifest.accent ?? "#888888", directory: dir)
+                                          summary: manifest.description ?? "", accent: manifest.accent ?? "#888888", directory: dir,
+                                          baseDirectories: directories)
             }
         }
         func rank(_ group: String) -> Int { Self.groupOrder.firstIndex(of: group) ?? Self.groupOrder.count }
