@@ -3,9 +3,13 @@
   "name": "Nineties Desktop",
   "group": "OS Classics",
   "description": "Little windows with title bars and hard shadows.",
-  "version": 4,
+  "version": 5,
   "format": "artwork",
   "author": "HyperIcon",
+  "appearances": [
+    "light",
+    "dark"
+  ],
   "categories": [
     "folder",
     "git",

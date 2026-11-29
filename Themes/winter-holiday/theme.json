@@ -3,9 +3,13 @@
   "name": "Winter Holiday",
   "group": "Holidays",
   "description": "A gift tag with holly on every folder.",
-  "version": 4,
+  "version": 5,
   "format": "artwork",
   "author": "HyperIcon",
+  "appearances": [
+    "light",
+    "dark"
+  ],
   "categories": [
     "folder",
     "git",

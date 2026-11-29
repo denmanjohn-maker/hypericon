@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Fails if any bundled theme is missing a manifest field, a category icon or a place icon."""
+"""Fails if any bundled theme is missing a manifest field, a category icon or a place icon, in either its light
+version or its dark version (the `dark/` folder)."""
 import json
 import os
 import struct
@@ -36,12 +37,13 @@ def png_info(path):
     return struct.unpack(">II", header[16:24])
 
 
-for colour in BASE_COLOURS:
-    path = os.path.join(ROOT, "_base", f"{colour}.png")
-    if not os.path.exists(path):
-        errors.append(f"_base: missing {colour}.png")
-    elif png_info(path) != (512, 512):
-        errors.append(f"_base: {colour}.png is not a 512x512 PNG")
+for sub in ("", "dark/"):
+    for colour in BASE_COLOURS:
+        path = os.path.join(ROOT, "_base", f"{sub}{colour}.png")
+        if not os.path.exists(path):
+            errors.append(f"_base: missing {sub}{colour}.png")
+        elif png_info(path) != (512, 512):
+            errors.append(f"_base: {sub}{colour}.png is not a 512x512 PNG")
 
 for theme in themes:
     base = os.path.join(ROOT, theme)
@@ -55,7 +57,9 @@ for theme in themes:
             errors.append(f"{theme}: theme.json has no '{field}'")
     if manifest.get("id") != theme:
         errors.append(f"{theme}: id '{manifest.get('id')}' does not match its folder name")
-    for name in categories + ["preview"]:
+    if manifest.get("appearances") != ["light", "dark"]:
+        errors.append(f"{theme}: theme.json should list appearances [\"light\", \"dark\"]")
+    for name in categories + ["preview"] + [f"dark/{c}" for c in categories] + ["preview-dark"]:
         path = os.path.join(base, f"{name}.png")
         if not os.path.exists(path):
             errors.append(f"{theme}: missing {name}.png")
@@ -63,21 +67,23 @@ for theme in themes:
         size = png_info(path)
         if size is None:
             errors.append(f"{theme}: {name}.png is not a PNG")
-        elif name != "preview" and size != (512, 512):
+        elif not name.startswith("preview") and size != (512, 512):
             errors.append(f"{theme}: {name}.png is not 512x512")
-        elif name != "preview" and not edges_transparent(path):
+        elif not name.startswith("preview") and not edges_transparent(path):
             errors.append(f"{theme}: {name}.png is not transparent at the edges (artwork only, no folder or background)")
 
-    for place in places:
-        path = os.path.join(base, "places", f"{place}.png")
+    for place in places + [f"dark/{p}" for p in places]:
+        sub, _, name = place.rpartition("/")
+        rel = f"{sub + '/' if sub else ''}places/{name}.png"
+        path = os.path.join(base, rel)
         if not os.path.exists(path):
-            errors.append(f"{theme}: missing places/{place}.png")
+            errors.append(f"{theme}: missing {rel}")
         elif png_info(path) != (512, 512):
-            errors.append(f"{theme}: places/{place}.png is not a 512x512 PNG")
+            errors.append(f"{theme}: {rel} is not a 512x512 PNG")
         elif not edges_transparent(path, band=16):
-            errors.append(f"{theme}: places/{place}.png reaches the edge (keep a 16 px transparent margin)")
+            errors.append(f"{theme}: {rel} reaches the edge (keep a 16 px transparent margin)")
 
 if errors:
     print("\n".join(errors))
     sys.exit(1)
-print(f"{len(themes)} themes x {len(categories)} categories + {len(places)} places OK")
+print(f"{len(themes)} themes x {len(categories)} categories + {len(places)} places, light and dark, OK")

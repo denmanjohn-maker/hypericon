@@ -8,7 +8,8 @@ public enum CommandLineTool {
     Usage: hypericon <command>
 
       themes            List available themes
-      apply <theme-id>  Apply a theme to the home folder
+      apply <theme-id> [--appearance system|light|dark]
+                        Apply a theme to the home folder, optionally pinning its light or dark artwork
       status            Show the active theme and how many folders are themed
       classify <path>   Show which icon a folder would get
       restore [--deep]  Remove every HyperIcon icon (folders, favorites, Home and disks) and put originals back.
@@ -18,6 +19,7 @@ public enum CommandLineTool {
     public static func run(_ arguments: [String], themeDirectories: [URL]) -> Int32 {
         let paths = AppPaths()
         let engine = Engine(paths: paths, themeStore: ThemeStore(directories: themeDirectories + [paths.userThemes]), system: .live)
+        engine.setSystemAppearance(.currentSystem)
         switch arguments.first {
         case "themes":
             for theme in engine.themes { print("\(theme.id)\t\(theme.name) (\(theme.group))") }
@@ -26,16 +28,26 @@ public enum CommandLineTool {
                 print("Unknown theme. Run `hypericon themes` to list them.")
                 return 2
             }
+            var appearance: AppearancePreference?
+            if let flag = arguments.firstIndex(of: "--appearance") {
+                guard flag + 1 < arguments.count, let value = AppearancePreference(rawValue: arguments[flag + 1]) else {
+                    print("--appearance takes system, light or dark.")
+                    return 2
+                }
+                appearance = value
+            }
             engine.update {
                 $0.themeID = arguments[1]
                 $0.paused = false
                 $0.declinedBootDiskChange = nil
+                if let appearance { $0.appearance = appearance }
             }
             engine.applyAllNow()
-            print("Themed \(engine.journal.count) folders with \(arguments[1]).")
+            print("Themed \(engine.journal.count) folders with \(arguments[1]) (\(engine.appearance.rawValue)).")
         case "status":
             let settings = engine.settings
             print("Theme: \(settings.themeID ?? "none")\(settings.paused ? " (paused)" : "")")
+            print("Appearance: \(engine.appearance.rawValue) (\(settings.appearance.rawValue))")
             print("Themed folders: \(engine.journal.count)")
         case "classify":
             guard arguments.count > 1 else { print(usage); return 2 }

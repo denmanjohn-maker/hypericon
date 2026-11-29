@@ -3,9 +3,13 @@
   "name": "8-Bit Pixel",
   "group": "Computer Retro",
   "description": "Chunky low-resolution pixel badges.",
-  "version": 4,
+  "version": 5,
   "format": "artwork",
   "author": "HyperIcon",
+  "appearances": [
+    "light",
+    "dark"
+  ],
   "categories": [
     "folder",
     "git",

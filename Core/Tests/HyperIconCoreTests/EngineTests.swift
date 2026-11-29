@@ -36,16 +36,23 @@ final class EngineTests: TempDirTestCase {
 
     func testBundledThemesAreComplete() {
         let themes = ThemeStore(directories: [Self.bundledThemes]).load()
-        XCTAssertGreaterThanOrEqual(themes.count, 13)
+        XCTAssertGreaterThanOrEqual(themes.count, 14)
+        XCTAssertTrue(themes.contains { $0.id == "pickleball" && $0.group == "Sports" })
         for color in FolderColor.allCases {
             XCTAssertEqual(themes.first?.baseFolderURL(for: color)?.lastPathComponent, "\(color.rawValue).png")
+            XCTAssertTrue(themes.first?.baseFolderURL(for: color, appearance: .dark)?.path.hasSuffix("/_base/dark/\(color.rawValue).png") == true)
         }
         for theme in themes {
+            XCTAssertTrue(theme.previewURL(for: .dark).path.hasSuffix("/preview-dark.png"), "\(theme.id) has no dark preview")
             for category in FolderCategory.allCases {
                 XCTAssertEqual(theme.iconURL(for: category)?.lastPathComponent, "\(category.rawValue).png", "\(theme.id) is missing \(category)")
+                XCTAssertTrue(theme.iconURL(for: category, appearance: .dark)?.path.hasSuffix("/\(theme.id)/dark/\(category.rawValue).png") == true,
+                              "\(theme.id) is missing dark \(category)")
             }
             for place in Place.allCases {
                 XCTAssertEqual(theme.placeIconURL(for: place)?.lastPathComponent, "\(place.rawValue).png", "\(theme.id) is missing \(place)")
+                XCTAssertTrue(theme.placeIconURL(for: place, appearance: .dark)?.path.hasSuffix("/\(theme.id)/dark/places/\(place.rawValue).png") == true,
+                              "\(theme.id) is missing dark \(place)")
             }
         }
     }
@@ -179,8 +186,8 @@ final class EngineTests: TempDirTestCase {
         engine.applyAllNow()
 
         let purple = iconPath(folder("Music/Album"))
-        XCTAssertTrue(purple.contains("/halloween/purple/music.png"), purple)
-        XCTAssertTrue(iconPath(folder("Projects/api")).contains("/halloween/blue/go.png"), "untagged folders are blue")
+        XCTAssertTrue(purple.contains("/halloween/light/purple/music.png"), purple)
+        XCTAssertTrue(iconPath(folder("Projects/api")).contains("/halloween/light/blue/go.png"), "untagged folders are blue")
         XCTAssertTrue(FileManager.default.fileExists(atPath: purple), "the finished icon is written to the cache")
         XCTAssertEqual(engine.journal[folder("Music/Album").path]?.color, .purple)
 
@@ -191,12 +198,12 @@ final class EngineTests: TempDirTestCase {
         engine.onStatus = { _ in done.fulfill() }
         engine.handleChanges(in: [folder("Music/Album").path])
         wait(for: [done], timeout: 10)
-        XCTAssertTrue(iconPath(folder("Music/Album")).contains("/halloween/red/music.png"))
+        XCTAssertTrue(iconPath(folder("Music/Album")).contains("/halloween/light/red/music.png"))
 
         // With tag colours turned off, everything is blue.
         engine.update { $0.matchTagColor = false }
         engine.applyAllNow()
-        XCTAssertTrue(iconPath(folder("Music/Album")).contains("/halloween/blue/music.png"))
+        XCTAssertTrue(iconPath(folder("Music/Album")).contains("/halloween/light/blue/music.png"))
 
         // Restoring removes the icon but leaves the user's tag alone.
         engine.restoreAllNow()
@@ -227,7 +234,7 @@ final class EngineTests: TempDirTestCase {
         XCTAssertTrue(iconPath(home).hasSuffix("/halloween/places/home.png"))
         XCTAssertEqual(engine.journal[folder("Music").path]?.place, .music)
         XCTAssertNil(engine.journal[folder("Music").path]?.color, "place artwork is not tag-coloured")
-        XCTAssertTrue(iconPath(folder("Documents/Reports")).contains("/halloween/blue/pdf.png"), "folders inside favorites keep content icons")
+        XCTAssertTrue(iconPath(folder("Documents/Reports")).contains("/halloween/light/blue/pdf.png"), "folders inside favorites keep content icons")
 
         // Turned off, favorites go back to content icons and the home folder is restored.
         engine.update {
@@ -235,10 +242,61 @@ final class EngineTests: TempDirTestCase {
             $0.themeHome = false
         }
         engine.applyAllNow()
-        XCTAssertTrue(iconPath(folder("Documents")).contains("/halloween/blue/documents.png"))
+        XCTAssertTrue(iconPath(folder("Documents")).contains("/halloween/light/blue/documents.png"))
         XCTAssertNil(engine.journal[folder("Documents").path]?.place)
         XCTAssertNil(setter.iconName(home))
         XCTAssertNil(engine.journal[home.path])
+    }
+
+    func testAppearanceSwitchRedrawsIconsInTheOtherVersion() {
+        let engine = makeEngine()
+        engine.update { $0.themeID = "halloween" }
+        engine.applyAllNow()
+        XCTAssertTrue(iconPath(folder("Projects/api")).contains("/halloween/light/blue/go.png"))
+        XCTAssertEqual(engine.journal[folder("Projects/api").path]?.appearance, .light)
+
+        XCTAssertTrue(engine.setSystemAppearance(.dark))
+        XCTAssertEqual(engine.appearance, .dark)
+        engine.applyAllNow()
+        XCTAssertTrue(iconPath(folder("Projects/api")).contains("/halloween/dark/blue/go.png"), iconPath(folder("Projects/api")))
+        XCTAssertTrue(iconPath(folder("Documents")).hasSuffix("/halloween/dark/places/documents.png"), iconPath(folder("Documents")))
+        XCTAssertTrue(iconPath(home).hasSuffix("/halloween/dark/places/home.png"))
+        XCTAssertEqual(engine.journal[folder("Projects/api").path]?.appearance, .dark)
+
+        // Nothing changes on a rescan in the same appearance.
+        let before = setter.setCounts
+        engine.applyAllNow()
+        XCTAssertEqual(setter.setCounts, before)
+
+        // Pinning light wins over the system, and a later system switch then changes nothing.
+        engine.update { $0.appearance = .light }
+        engine.applyAllNow()
+        XCTAssertTrue(iconPath(folder("Projects/api")).contains("/halloween/light/blue/go.png"))
+        XCTAssertFalse(engine.setSystemAppearance(.light))
+        XCTAssertFalse(engine.setSystemAppearance(.dark))
+        XCTAssertEqual(engine.appearance, .light)
+    }
+
+    func testThemesWithoutDarkArtworkUseTheirLightArtworkOnDarkFolders() throws {
+        let custom = root.appendingPathComponent("custom/plain", isDirectory: true)
+        try FileManager.default.createDirectory(at: custom, withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: Self.bundledThemes.appendingPathComponent("aqua-gloss/folder.png"),
+                                         to: custom.appendingPathComponent("folder.png"))
+        try Data(#"{"id": "plain", "name": "Plain"}"#.utf8).write(to: custom.appendingPathComponent("theme.json"))
+        let store = ThemeStore(directories: [Self.bundledThemes, custom.deletingLastPathComponent()])
+        let theme = try XCTUnwrap(store.load().first { $0.id == "plain" })
+        let art = try XCTUnwrap(theme.iconURL(for: .git, appearance: .dark))
+        XCTAssertEqual(art.lastPathComponent, "folder.png")
+        XCTAssertFalse(art.path.contains("/dark/"))
+        XCTAssertNil(theme.placeIconURL(for: .home, appearance: .dark))
+        XCTAssertTrue(theme.previewURL(for: .dark).path.hasSuffix("/plain/preview.png"))
+
+        let engine = Engine(paths: AppPaths(base: root.appendingPathComponent("support", isDirectory: true)),
+                            themeStore: store, setter: setter, home: home)
+        engine.setSystemAppearance(.dark)
+        engine.update { $0.themeID = "plain" }
+        engine.applyAllNow()
+        XCTAssertTrue(iconPath(folder("Projects/api")).contains("/plain/dark/blue/folder.png"), iconPath(folder("Projects/api")))
     }
 
     func testThemesWithoutPlacesLeavePlacesAlone() throws {
@@ -399,6 +457,31 @@ final class EngineTests: TempDirTestCase {
         XCTAssertNil(engine.journal["volume:boot"])
     }
 
+    func testBootDiskKeepsItsVersionWhenTheAppearanceChanges() {
+        let boot = FakeBootDisk()
+        let engine = makeEngine(system: SystemPlaces(bootDisk: boot))
+        engine.update {
+            $0.themeID = "harvest"
+            $0.themeBootDisk = true
+        }
+        engine.applyAllNow()
+        XCTAssertEqual(boot.calls.count, 1)
+        XCTAssertTrue(boot.calls[0]?.path.hasSuffix("/harvest/places/boot-disk.png") == true)
+
+        // Switching to dark redraws folders but never asks for the password.
+        engine.setSystemAppearance(.dark)
+        engine.applyAllNow()
+        XCTAssertEqual(boot.calls.count, 1)
+        XCTAssertTrue(iconPath(folder("Projects/api")).contains("/harvest/dark/"))
+
+        // A new theme is applied in the current appearance.
+        engine.update { $0.themeID = "pickleball" }
+        engine.applyAllNow()
+        XCTAssertEqual(boot.calls.count, 2)
+        XCTAssertTrue(boot.calls[1]?.path.hasSuffix("/pickleball/dark/places/boot-disk.png") == true, boot.calls[1]?.path ?? "")
+        XCTAssertEqual(engine.journal["volume:boot"]?.appearance, .dark)
+    }
+
     func testOlderJournalAndSettingsStillLoad() throws {
         let support = root.appendingPathComponent("support", isDirectory: true)
         try FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
@@ -410,6 +493,8 @@ final class EngineTests: TempDirTestCase {
         XCTAssertNil(engine.journal["/tmp/x"]?.place)
         XCTAssertTrue(engine.settings.themeFavorites)
         XCTAssertFalse(engine.settings.themeBootDisk)
+        XCTAssertNil(engine.journal["/tmp/x"]?.appearance)
+        XCTAssertEqual(engine.settings.appearance, .system)
     }
 
     /// Exercises the real Finder icon API. Skipped where the machine cannot set icons (some headless CI hosts).

@@ -19,6 +19,9 @@ public struct JournalEntry: Codable, Equatable, Sendable {
     public var mountPath: String?
     /// A disk that was unplugged when the user restored. Its icon is removed the next time it is connected.
     public var pendingRestore: Bool?
+    /// The appearance (light or dark artwork) the current icon was drawn in. Missing in older journals, which
+    /// only ever applied light artwork.
+    public var appearance: Appearance?
     public var date: Date
 
     public init(path: String, category: FolderCategory, themeID: String, backup: String? = nil, gitExclude: Bool = false,

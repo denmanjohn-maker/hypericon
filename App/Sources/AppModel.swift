@@ -17,6 +17,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var themes: [Theme] = []
     @Published private(set) var preferences: Preferences
     @Published private(set) var status: EngineStatus
+    /// The appearance icons are drawn in: the Settings choice, or macOS light/dark mode when following the system.
+    @Published private(set) var currentAppearance: Appearance = .light
     @Published var launchAtLogin: Bool {
         didSet { setLaunchAtLogin(launchAtLogin) }
     }
@@ -24,6 +26,7 @@ final class AppModel: ObservableObject {
     private let engine: Engine
     private var watcher: FolderWatcher?
     private var volumeObservers: [NSObjectProtocol] = []
+    private var appearanceObserver: NSObjectProtocol?
 
     init() {
         let paths = AppPaths()
@@ -49,7 +52,20 @@ final class AppModel: ObservableObject {
                 engine?.handleVolumesChanged()
             })
         }
+        // Finder icons are plain images, so switching between light and dark mode means redrawing them.
+        engine.setSystemAppearance(.currentSystem)
+        currentAppearance = engine.appearance
+        appearanceObserver = DistributedNotificationCenter.default().addObserver(
+            forName: Appearance.systemChangedNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.systemAppearanceChanged() }
+        }
         engine.applyAll()
+    }
+
+    private func systemAppearanceChanged() {
+        if engine.setSystemAppearance(.currentSystem) { engine.applyAll() }
+        currentAppearance = engine.appearance
     }
 
     var groupedThemes: [ThemeGroup] {
@@ -80,6 +96,7 @@ final class AppModel: ObservableObject {
     private func change(rescan: Bool = true, _ body: (inout Preferences) -> Void) {
         engine.update(body)
         preferences = engine.settings
+        currentAppearance = engine.appearance
         if rescan { engine.applyAll() }
     }
 
@@ -93,6 +110,7 @@ final class AppModel: ObservableObject {
     }
 
     func setPaused(_ paused: Bool) { change { $0.paused = paused } }
+    func setAppearance(_ value: AppearancePreference) { change { $0.appearance = value } }
     func setMaxDepth(_ depth: Int) { change { $0.maxDepth = min(8, max(1, depth)) } }
     func setOverrideCustomIcons(_ value: Bool) { change { $0.overrideCustomIcons = value } }
     func setPreferGit(_ value: Bool) { change { $0.preferGit = value } }

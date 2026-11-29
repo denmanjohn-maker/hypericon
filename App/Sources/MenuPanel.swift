@@ -18,7 +18,7 @@ struct MenuPanel: View {
                             .foregroundStyle(.secondary)
                         LazyVGrid(columns: columns, spacing: 10) {
                             ForEach(section.themes) { theme in
-                                ThemeCard(theme: theme, isActive: theme.id == model.preferences.themeID) {
+                                ThemeCard(theme: theme, appearance: model.currentAppearance, isActive: theme.id == model.preferences.themeID) {
                                     model.select(theme)
                                 }
                             }
@@ -75,13 +75,14 @@ struct MenuPanel: View {
 
 private struct ThemeCard: View {
     let theme: Theme
+    let appearance: Appearance
     let isActive: Bool
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             VStack(spacing: 5) {
-                AsyncPreview(url: theme.previewURL)
+                AsyncPreview(url: theme.previewURL(for: appearance))
                     .aspectRatio(1.44, contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: 8))
                     .overlay(

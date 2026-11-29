@@ -3,9 +3,13 @@
   "name": "Thanksgiving",
   "group": "Holidays",
   "description": "A turkey's feather fan behind a pilgrim buckle.",
-  "version": 4,
+  "version": 5,
   "format": "artwork",
   "author": "HyperIcon",
+  "appearances": [
+    "light",
+    "dark"
+  ],
   "categories": [
     "folder",
     "git",

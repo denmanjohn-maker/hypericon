@@ -8,39 +8,49 @@ public struct Theme: Identifiable, Equatable, Sendable {
     public let accent: String
     public let directory: URL
 
-    /// The icon for `category`, falling back to the theme's generic folder.
-    public func iconURL(for category: FolderCategory) -> URL? {
+    /// The first of `names` (paths relative to `root`) that exists, looking in the `dark/` subfolder first for
+    /// the dark appearance. A theme without dark artwork, or missing one file of it, uses its light file instead.
+    private static func find(_ names: [String], in root: URL, appearance: Appearance) -> URL? {
         let fm = FileManager.default
-        for name in [category.rawValue, FolderCategory.folder.rawValue] {
-            let url = directory.appendingPathComponent("\(name).png")
-            if fm.fileExists(atPath: url.path) { return url }
+        let roots = appearance == .dark ? [root.appendingPathComponent("dark", isDirectory: true), root] : [root]
+        for name in names {
+            for base in roots {
+                let url = base.appendingPathComponent(name)
+                if fm.fileExists(atPath: url.path) { return url }
+            }
         }
         return nil
+    }
+
+    /// The icon for `category`, falling back to the theme's generic folder.
+    public func iconURL(for category: FolderCategory, appearance: Appearance = .light) -> URL? {
+        Self.find(["\(category.rawValue).png", "\(FolderCategory.folder.rawValue).png"], in: directory, appearance: appearance)
     }
 
     /// Standalone artwork for a favorite folder, the home folder or a disk, from the theme's `places/` folder.
-    /// Unlike folder artwork it is used as the whole icon, and there is no fallback: a theme without it leaves
-    /// that place alone.
-    public func placeIconURL(for place: Place) -> URL? {
-        let url = directory.appendingPathComponent("places/\(place.rawValue).png")
-        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    /// Unlike folder artwork it is used as the whole icon, and there is no fallback to folder artwork: a theme
+    /// without it leaves that place alone.
+    public func placeIconURL(for place: Place, appearance: Appearance = .light) -> URL? {
+        Self.find(["places/\(place.rawValue).png"], in: directory, appearance: appearance)
     }
 
-    public var previewURL: URL { directory.appendingPathComponent("preview.png") }
+    public var previewURL: URL { previewURL(for: .light) }
+
+    public func previewURL(for appearance: Appearance) -> URL {
+        let dark = directory.appendingPathComponent("preview-dark.png")
+        if appearance == .dark, FileManager.default.fileExists(atPath: dark.path) { return dark }
+        return directory.appendingPathComponent("preview.png")
+    }
 
     /// The plain folder drawn under every theme's artwork, from the `_base` directory next to the themes.
-    public func baseFolderURL(for color: FolderColor) -> URL? {
-        let fm = FileManager.default
-        for name in [color.rawValue, FolderColor.blue.rawValue] {
-            let url = directory.deletingLastPathComponent().appendingPathComponent("_base/\(name).png")
-            if fm.fileExists(atPath: url.path) { return url }
-        }
-        return nil
+    public func baseFolderURL(for color: FolderColor, appearance: Appearance = .light) -> URL? {
+        Self.find(["\(color.rawValue).png", "\(FolderColor.blue.rawValue).png"],
+                  in: directory.deletingLastPathComponent().appendingPathComponent("_base", isDirectory: true), appearance: appearance)
     }
 }
 
 public struct ThemeStore: Sendable {
-    public static let groupOrder = ["Holidays", "Sci-Fi", "80s", "Computer Retro", "OS Classics"]
+    public static let groupOrder = ["Holidays", "Sci-Fi", "80s", "Computer Retro", "OS Classics", "Sports"]
 
     public let directories: [URL]
 

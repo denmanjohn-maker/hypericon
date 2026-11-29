@@ -3,9 +3,13 @@
   "name": "Valentine",
   "group": "Holidays",
   "description": "Love letters sealed with a wax heart.",
-  "version": 4,
+  "version": 5,
   "format": "artwork",
   "author": "HyperIcon",
+  "appearances": [
+    "light",
+    "dark"
+  ],
   "categories": [
     "folder",
     "git",

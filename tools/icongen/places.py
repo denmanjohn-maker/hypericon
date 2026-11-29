@@ -1113,9 +1113,161 @@ class Aqua:
         orb = (f'<circle cx="256" cy="256" r="196" fill="url(#orb{i})"/>'
                + cls.gloss(256, 150, 140, 80)
                + f'<circle cx="256" cy="256" r="196" fill="none" stroke="#000" stroke-opacity=".15" stroke-width="3"/>')
-        return scene(orb, top=sym(place, 256, 276, 160, "#fff", "gshadow"),
+        # "#fffffe" rather than white so the night palette keeps the symbol white (see gen.py).
+        return scene(orb, top=sym(place, 256, 276, 160, "#fffffe", "gshadow"),
                      defs=rad(f"orb{i}", [(0, "#ffffff"), (.35, c), (1, c)], cy=.8, r=.8)
                      + SHINE)
+
+
+# ================================================================ Pickleball
+
+
+def pball(cx, cy, r, fill, hole, rot=0, holes=True, gid="pbs"):
+    """A perforated pickleball. `gid` names a shine gradient that must be in defs (see Pickleball.defs)."""
+    out = f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="{fill}"/>'
+    if holes:
+        # Rings of holes, smaller towards the edge so the ball reads as round.
+        spots = [(0, 0, .17)]
+        for ring, count, size in ((.48, 6, .13), (.82, 10, .085)):
+            for k in range(count):
+                a = math.radians(rot + k * 360 / count + ring * 40)
+                spots.append((math.cos(a) * ring, math.sin(a) * ring, size))
+        out += "".join(f'<circle cx="{cx + x * r:.1f}" cy="{cy + y * r:.1f}" r="{s * r:.1f}" fill="{hole}"/>' for x, y, s in spots)
+    out += f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="url(#{gid})"/>'
+    return out
+
+
+class Pickleball:
+    """Paddles, balls and courts. The dark version is drawn natively: a night court under floodlights,
+    with balls that glow."""
+    native_dark = True
+    balls = ["#d8f23e", "#ffd23a", "#ff8a2a", "#ff5c9a", "#f4f4ec", "#4fc3ff", "#3ddc84"]
+
+    @staticmethod
+    def pal(dark):
+        if dark:
+            return dict(court="#1d4f86", court2="#123561", kitchen="#2a6a3e", line="#cfe3ff", net="#0d1626", mesh="#5a7092",
+                        post="#3a4658", tape="#e6eefc", wall="#3a3f52", wall2="#2a2e3d", roof="#6b2a2a", window="#ffd76a",
+                        door="#4a2f1e", bag="#22324f", bag2="#152036", zip="#9fb3d1", ball="#e4ff4a", hole="#8aa60f",
+                        face="#1f4a9a", face2="#10295e", edge="#04070f", grip="#15151c", tapec="#5d6a80", metal="#7e8aa0",
+                        metal2="#4a5468", glyph="#eaff7c", glow=True)
+        return dict(court="#2f7fd6", court2="#1c5fae", kitchen="#3aa35a", line="#ffffff", net="#22262e", mesh="#8a93a3",
+                    post="#5a6270", tape="#ffffff", wall="#f1ece0", wall2="#d8d0bd", roof="#c8452e", window="#9fd4ff",
+                    door="#7a4a2a", bag="#2f6fd6", bag2="#1c4a9e", zip="#e9eef7", ball="#d8f23e", hole="#9cb817",
+                    face="#2f86ff", face2="#1650c0", edge="#0e1f3d", grip="#1b1b22", tapec="#f2f2f2", metal="#c9d1dc",
+                    metal2="#8792a3", glyph="#ffffff", glow=False)
+
+    @staticmethod
+    def defs(p):
+        # A shine: bright upper-left, shaded lower-right.
+        d = ('<radialGradient id="pbs" cx=".36" cy=".3" r=".85"><stop offset="0" stop-color="#fff" stop-opacity=".55"/>'
+             '<stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".32"/></radialGradient>')
+        return d + lin("pface", [(0, p["face"]), (1, p["face2"])], x2=.6, y2=1)
+
+    @staticmethod
+    def lights(p, spots):
+        """Floodlight glows for the night version."""
+        if not p["glow"]:
+            return ""
+        return "".join(f'<circle cx="{x}" cy="{y}" r="{r}" fill="url(#flood)"/>' for x, y, r in spots)
+
+    FLOOD = ('<radialGradient id="flood"><stop offset="0" stop-color="#fff6c8" stop-opacity=".55"/>'
+             '<stop offset="1" stop-color="#fff6c8" stop-opacity="0"/></radialGradient>')
+
+    @classmethod
+    def boot(cls, dark=False):
+        """A wire ball hopper heaped with balls."""
+        p = cls.pal(dark)
+        heap = ""
+        for k, (x, y) in enumerate(((176, 196), (226, 182), (280, 184), (332, 198), (204, 150), (256, 140), (308, 152), (232, 108), (284, 112))):
+            heap += pball(x, y, 34, p["ball"], p["hole"], rot=k * 23)
+        basket = (f'<path d="M140 210H372L350 404H162Z" fill="{p["metal2"]}" opacity=".35"/>'
+                  + "".join(f'<path d="M{140 + i * 29} 210 {162 + i * 23.5} 404" stroke="{p["metal"]}" stroke-width="6"/>' for i in range(9))
+                  + "".join(f'<path d="M{140 + j * 2.75} {210 + j * 24.25}H{372 - j * 2.75}" stroke="{p["metal"]}" stroke-width="6"/>' for j in range(0, 9))
+                  + f'<path d="M134 210H378" stroke="{p["metal"]}" stroke-width="12" stroke-linecap="round"/>')
+        inside = "".join(pball(x, y, 30, p["ball"], p["hole"], rot=x) for x, y in ((190, 262), (256, 250), (322, 262), (222, 318), (290, 318), (256, 374)))
+        legs = (f'<path d="M166 400 140 462M346 400 372 462M200 404 190 462M312 404 322 462" stroke="{p["metal2"]}" stroke-width="10" stroke-linecap="round"/>'
+                f'<path d="M134 212C110 150 140 70 256 64C372 70 402 150 378 212" fill="none" stroke="{p["metal2"]}" stroke-width="10" stroke-linecap="round"/>')
+        glow = cls.lights(p, ((256, 180, 150),))
+        return scene(glow + legs + heap + inside + basket, defs=cls.defs(p) + cls.FLOOD)
+
+    @classmethod
+    def external(cls, dark=False):
+        """A padded paddle bag with a paddle handle out of the top and a ball in the mesh pocket."""
+        p = cls.pal(dark)
+        handle = (f'<g transform="rotate(-14 300 120)"><rect x="282" y="56" width="40" height="110" rx="10" fill="{p["grip"]}"/>'
+                  + "".join(f'<path d="M282 {y}l40 -14" stroke="{p["tapec"]}" stroke-width="4" opacity=".7"/>' for y in (82, 106, 130, 154))
+                  + f'<rect x="276" y="50" width="52" height="16" rx="6" fill="{p["edge"]}"/></g>')
+        bag = (f'<path d="M110 168Q110 132 146 132H366Q402 132 402 168V420Q402 452 370 452H142Q110 452 110 420Z" fill="url(#bagg)"/>'
+               f'<path d="M126 172Q126 150 150 150H362Q386 150 386 172" fill="none" stroke="{p["zip"]}" stroke-width="5" stroke-dasharray="6 5"/>'
+               f'<rect x="352" y="140" width="26" height="40" rx="8" fill="{p["zip"]}"/>'
+               f'<path d="M170 132C170 80 342 80 342 132" fill="none" stroke="{p["bag2"]}" stroke-width="16" stroke-linecap="round"/>'
+               f'<rect x="146" y="290" width="220" height="132" rx="20" fill="{p["bag2"]}"/>'
+               + "".join(f'<path d="M{146 + i * 22} 290V422" stroke="{p["mesh"]}" stroke-width="2" opacity=".6"/>' for i in range(1, 10))
+               + "".join(f'<path d="M146 {290 + j * 22}H366" stroke="{p["mesh"]}" stroke-width="2" opacity=".6"/>' for j in range(1, 6))
+               + pball(256, 344, 46, p["ball"], p["hole"]))
+        stripe = f'<path d="M110 238H402" stroke="{p["ball"]}" stroke-width="10"/>'
+        glow = cls.lights(p, ((256, 344, 110),))
+        return scene(handle + bag + stripe, top=glow, defs=cls.defs(p) + cls.FLOOD + lin("bagg", [(0, p["bag"]), (1, p["bag2"])]))
+
+    @classmethod
+    def network(cls, dark=False):
+        """A net between two posts, with a ball flying over it."""
+        p = cls.pal(dark)
+        court = (f'<path d="M40 420 110 352H402L472 420Z" fill="{p["court"]}"/>'
+                 f'<path d="M40 420 110 352H402L472 420" fill="none" stroke="{p["line"]}" stroke-width="5"/>')
+        net = (f'<rect x="96" y="250" width="320" height="128" fill="{p["net"]}" opacity=".25"/>'
+               + "".join(f'<path d="M{96 + i * 16} 256V378" stroke="{p["mesh"]}" stroke-width="2"/>' for i in range(1, 20))
+               + "".join(f'<path d="M96 {256 + j * 15}H416" stroke="{p["mesh"]}" stroke-width="2"/>' for j in range(1, 9))
+               + f'<rect x="92" y="244" width="328" height="16" rx="4" fill="{p["tape"]}"/>'
+               f'<rect x="78" y="228" width="20" height="200" rx="6" fill="{p["post"]}"/><rect x="414" y="228" width="20" height="200" rx="6" fill="{p["post"]}"/>')
+        arc = f'<path d="M80 200Q200 60 310 130" fill="none" stroke="{p["line"]}" stroke-width="5" stroke-dasharray="4 14" stroke-linecap="round" opacity=".8"/>'
+        ball = pball(352, 162, 48, p["ball"], p["hole"])
+        glow = cls.lights(p, ((352, 162, 120),))
+        return scene(court + net, top=arc + glow + ball, defs=cls.defs(p) + cls.FLOOD)
+
+    @classmethod
+    def home(cls, dark=False):
+        """A clubhouse beside its own court."""
+        p = cls.pal(dark)
+        court = (f'<path d="M44 452 96 352H416L468 452Z" fill="{p["court"]}"/>'
+                 f'<path d="M78 418H434" stroke="{p["kitchen"]}" stroke-width="22"/>'
+                 f'<g fill="none" stroke="{p["line"]}" stroke-width="5"><path d="M44 452 96 352H416L468 452Z"/><path d="M256 352V452M70 402H442"/></g>')
+        house = (f'<rect x="132" y="190" width="248" height="166" fill="{p["wall"]}"/>'
+                 f'<rect x="132" y="330" width="248" height="26" fill="{p["wall2"]}"/>'
+                 f'<path d="M108 202 256 76 404 202Z" fill="{p["roof"]}"/>'
+                 f'<path d="M108 202 256 76 404 202" fill="none" stroke="{p["edge"]}" stroke-width="6" stroke-linejoin="round" opacity=".4"/>'
+                 f'<rect x="226" y="262" width="60" height="94" rx="6" fill="{p["door"]}"/><circle cx="276" cy="312" r="5" fill="{p["ball"]}"/>'
+                 f'<rect x="154" y="236" width="52" height="48" rx="6" fill="{p["window"]}"/><rect x="306" y="236" width="52" height="48" rx="6" fill="{p["window"]}"/>'
+                 f'<path d="M180 236V284M154 260H206M332 236V284M306 260H358" stroke="{p["wall"]}" stroke-width="4"/>')
+        # Crossed paddles over the door.
+        paddles = "".join(f'<g transform="rotate({a} 256 168)"><rect x="236" y="120" width="40" height="52" rx="16" fill="url(#pface)" stroke="{p["edge"]}" stroke-width="3"/>'
+                          f'<rect x="250" y="170" width="12" height="26" rx="4" fill="{p["grip"]}"/></g>' for a in (-28, 28))
+        lamp = ""
+        if p["glow"]:
+            lamp = (f'<path d="M452 446V150" stroke="{p["post"]}" stroke-width="8"/><rect x="432" y="136" width="40" height="20" rx="4" fill="#fff6c8"/>'
+                    '<circle cx="452" cy="146" r="40" fill="url(#flood)"/>')
+        return scene(court + house + paddles, top=lamp, defs=cls.defs(p) + cls.FLOOD)
+
+    @classmethod
+    def fav(cls, place, i, dark=False):
+        """A big perforated ball with the favorite's symbol on it."""
+        p = cls.pal(dark)
+        c = cls.balls[i]
+        hole = _shade(c, .28)
+        if dark:
+            c, hole = _shade(c, .05), _shade(c, .45)
+        ball = pball(256, 256, 196, c, hole, rot=i * 11)
+        glow = cls.lights(p, ((256, 256, 214),)) if dark else ""
+        ink = "#16233a" if not dark else "#0a1222"
+        return scene(glow + ball, top=f'<circle cx="256" cy="268" r="104" fill="{ink}" opacity=".82"/>'
+                     + sym(place, 256, 268, 132, p["glyph"] if dark else "#ffffff", "softglow" if dark else "gshadow"),
+                     defs=cls.defs(p) + cls.FLOOD)
+
+
+def _shade(hex_colour, t):
+    r, g, b = (int(hex_colour[k:k + 2], 16) for k in (1, 3, 5))
+    return "#%02x%02x%02x" % tuple(round(v * (1 - t)) for v in (r, g, b))
 
 
 # ================================================================ registry
@@ -1124,18 +1276,21 @@ THEME_PLACES = {
     "halloween": Halloween, "winter-holiday": Winter, "thanksgiving": Thanksgiving, "valentine": Valentine,
     "harvest": Harvest, "scifi-hud": SciFi, "synthwave-84": Synthwave, "neon-arcade": Neon,
     "green-phosphor": CRT, "8-bit-pixel": Pixel, "platinum-classic": Platinum, "nineties-desktop": Nineties,
-    "aqua-gloss": Aqua,
+    "aqua-gloss": Aqua, "pickleball": Pickleball,
 }
 
 
-def build(theme_id, place):
+def build(theme_id, place, dark=False):
+    """The SVG for one place. Themes with `native_dark` draw their own dark version; for the others the
+    caller applies the theme's night palette (see night.py)."""
     t = THEME_PLACES[theme_id]
+    kw = {"dark": dark} if getattr(t, "native_dark", False) else {}
     if place == "home":
-        return t.home()
+        return t.home(**kw)
     if place == "boot-disk":
-        return t.boot()
+        return t.boot(**kw)
     if place == "external-disk":
-        return t.external()
+        return t.external(**kw)
     if place == "network-disk":
-        return t.network()
-    return t.fav(place, FAVORITES.index(place))
+        return t.network(**kw)
+    return t.fav(place, FAVORITES.index(place), **kw)

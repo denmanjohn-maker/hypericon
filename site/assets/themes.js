@@ -235,6 +235,12 @@ window.HYPERICON = {
    "name": "Platinum Classic",
    "group": "OS Classics",
    "description": "Bevelled grey plates in the style of late-90s desktops."
+  },
+  {
+   "id": "pickleball",
+   "name": "Pickleball",
+   "group": "Sports",
+   "description": "Paddles and perforated balls; a floodlit night court in dark mode."
   }
  ]
 };

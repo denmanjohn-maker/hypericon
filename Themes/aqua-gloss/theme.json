@@ -3,9 +3,13 @@
   "name": "Aqua Gloss",
   "group": "OS Classics",
   "description": "Glossy pinstriped gel badges from the early 2000s.",
-  "version": 4,
+  "version": 5,
   "format": "artwork",
   "author": "HyperIcon",
+  "appearances": [
+    "light",
+    "dark"
+  ],
   "categories": [
     "folder",
     "git",
