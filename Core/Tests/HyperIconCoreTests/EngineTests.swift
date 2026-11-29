@@ -110,7 +110,7 @@ final class EngineTests: TempDirTestCase {
         engine.update { $0.themeID = "aqua-gloss" }
         engine.applyAllNow()
         let icon = try String(contentsOf: folder("Music/Album").appendingPathComponent(iconFileName), encoding: .utf8)
-        XCTAssertTrue(icon.contains("aqua-gloss/blue/music.png"), icon)
+        XCTAssertTrue(icon.contains("aqua-gloss/light/blue/music.png"), icon)
         XCTAssertEqual(Set(engine.journal.all.map(\.themeID)), ["aqua-gloss"])
     }
 
