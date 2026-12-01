@@ -66,6 +66,11 @@ struct SettingsView: View {
                      + "restoring the original icon may ask once more.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                placeToggle("Pickleball flair", \.pickleballFlair)
+                Text("Your home folder, drives and network shares get a heart-shaped pickleball, crossed paddles, a court "
+                     + "and a flaming ball, drawn in the current theme's style. Macintosh HD changes at your next theme switch.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
             Section("Excluded folders") {
                 if model.preferences.excludedPaths.isEmpty {

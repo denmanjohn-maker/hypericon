@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Fails if any bundled theme is missing a manifest field, a category icon or a place icon, in either its light
-version or its dark version (the `dark/` folder)."""
+version or its dark version (the `dark/` folder). Themes that list `flair` in theme.json must also have those
+Pickleball flair icons in `flair/` and `dark/flair/`."""
 import json
 import os
 import struct
@@ -83,7 +84,22 @@ for theme in themes:
         elif not edges_transparent(path, band=16):
             errors.append(f"{theme}: {rel} reaches the edge (keep a 16 px transparent margin)")
 
+    flair = manifest.get("flair", [])
+    for name in flair:
+        if name not in ("home", "boot-disk", "external-disk", "network-disk"):
+            errors.append(f"{theme}: flair lists '{name}', which is not Home or a disk")
+            continue
+        for sub in ("", "dark/"):
+            rel = f"{sub}flair/{name}.png"
+            path = os.path.join(base, rel)
+            if not os.path.exists(path):
+                errors.append(f"{theme}: missing {rel}")
+            elif png_info(path) != (512, 512):
+                errors.append(f"{theme}: {rel} is not a 512x512 PNG")
+            elif not edges_transparent(path, band=16):
+                errors.append(f"{theme}: {rel} reaches the edge (keep a 16 px transparent margin)")
+
 if errors:
     print("\n".join(errors))
     sys.exit(1)
-print(f"{len(themes)} themes x {len(categories)} categories + {len(places)} places, light and dark, OK")
+print(f"{len(themes)} themes x {len(categories)} categories + {len(places)} places + Pickleball flair, light and dark, OK")

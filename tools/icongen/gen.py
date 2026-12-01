@@ -8,10 +8,12 @@ to Themes/_base/. Rendering uses headless Chromium (tools/icongen/render.js).
 
 Each theme also gets standalone place icons (favorite folders, the home folder and disks) in
 Themes/<id>/places/, drawn by tools/icongen/places.py. Those are the whole icon: no folder, no colour.
+The optional Pickleball flair versions of Home and the disks go in Themes/<id>/flair/ (tools/icongen/flair.py).
 
 Usage: python3 tools/icongen/gen.py [theme-id ...]     (base folders are always rebuilt)
        python3 tools/icongen/gen.py appicon
 """
+import dataclasses
 import json
 import os
 import subprocess
@@ -24,6 +26,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from glyphs import CATEGORIES, GLYPHS, LABELS, PLACE_LABELS, PLACES  # noqa: E402
 import night  # noqa: E402
 import places  # noqa: E402
+import flair  # noqa: E402
 from night import Night  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -429,6 +432,17 @@ def place_svg(theme, place, dark):
     svg = places.build(theme["id"], place)
     return night.apply(svg, theme["night"]) if dark else svg
 
+def flair_svg(theme, place, dark):
+    """Pickleball flair for one hero place. Flames, neon and glowing lines keep their colour at night."""
+    if theme.get("native_dark"):
+        return flair.build(theme["id"], place, dark=dark)
+    svg = flair.build(theme["id"], place)
+    if not dark:
+        return svg
+    n = theme["night"]
+    return night.apply(svg, dataclasses.replace(n, keep=set(n.keep) | flair.glows(theme["id"])))
+
+
 PREVIEW_BG = "#30333d"
 PREVIEW_BG_DARK = "#17181d"
 
@@ -540,14 +554,17 @@ def main():
         for t in themes:
             d = os.path.join(OUT, t["id"], "dark" if dark else "")
             os.makedirs(os.path.join(d, "places"), exist_ok=True)
+            os.makedirs(os.path.join(d, "flair"), exist_ok=True)
             jobs += [{"svgtext": theme_svg(t, c, dark), "png": os.path.join(d, f"{c}.png"), "size": SIZE} for c in CATEGORIES]
             jobs += [{"svgtext": place_svg(t, p, dark), "png": os.path.join(d, "places", f"{p}.png"), "size": SIZE} for p in PLACES]
+            jobs += [{"svgtext": flair_svg(t, p, dark), "png": os.path.join(d, "flair", f"{p}.png"), "size": SIZE}
+                     for p in flair.FLAIR_PLACES]
     render(jobs)
 
     for t in themes:
         d = os.path.join(OUT, t["id"])
         for sub in ("", "dark"):
-            for c in CATEGORIES + [f"places/{p}" for p in PLACES]:
+            for c in CATEGORIES + [f"places/{p}" for p in PLACES] + [f"flair/{p}" for p in flair.FLAIR_PLACES]:
                 p = os.path.join(d, sub, f"{c}.png")
                 img = Image.open(p).convert("RGBA")
                 if t.get("pixel"):
@@ -555,7 +572,7 @@ def main():
                 img.save(p, optimize=True)
         meta = {k: t[k] for k in ("id", "name", "group", "description")}
         meta.update(version=6, format="artwork", author="HyperIcon", appearances=["light", "dark"],
-                    categories=CATEGORIES, places=PLACES)
+                    categories=CATEGORIES, places=PLACES, flair=flair.FLAIR_PLACES)
         with open(os.path.join(d, "theme.json"), "w") as f:
             json.dump(meta, f, indent=2)
             f.write("\n")

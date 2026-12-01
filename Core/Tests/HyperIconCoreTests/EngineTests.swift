@@ -53,6 +53,13 @@ final class EngineTests: TempDirTestCase {
                 XCTAssertEqual(theme.placeIconURL(for: place)?.lastPathComponent, "\(place.rawValue).png", "\(theme.id) is missing \(place)")
                 XCTAssertTrue(theme.placeIconURL(for: place, appearance: .dark)?.path.hasSuffix("/\(theme.id)/dark/places/\(place.rawValue).png") == true,
                               "\(theme.id) is missing dark \(place)")
+                // Every bundled theme has Pickleball flair for Home and the disks; favorites keep their artwork.
+                let folder = place.hasFlair ? "flair" : "places"
+                for appearance in [Appearance.light, .dark] {
+                    let sub = appearance == .dark ? "dark/" : ""
+                    XCTAssertTrue(theme.placeIconURL(for: place, appearance: appearance, flair: true)?.path
+                        .hasSuffix("/\(theme.id)/\(sub)\(folder)/\(place.rawValue).png") == true, "\(theme.id) is missing \(sub)flair for \(place)")
+                }
             }
         }
     }
@@ -313,6 +320,7 @@ final class EngineTests: TempDirTestCase {
         XCTAssertEqual(art.lastPathComponent, "folder.png")
         XCTAssertFalse(art.path.contains("/dark/"))
         XCTAssertNil(theme.placeIconURL(for: .home, appearance: .dark))
+        XCTAssertNil(theme.placeIconURL(for: .home, appearance: .dark, flair: true), "no flair and no place artwork: Home is left alone")
         XCTAssertTrue(theme.previewURL(for: .dark).path.hasSuffix("/plain/preview.png"))
         // Its folder has no `_base`, so the plain folders come from the bundled themes.
         XCTAssertTrue(theme.baseFolderURL(for: .blue)?.path.hasSuffix("/Themes/_base/blue.png") == true)
@@ -324,6 +332,17 @@ final class EngineTests: TempDirTestCase {
         engine.update { $0.themeID = "plain" }
         engine.applyAllNow()
         XCTAssertTrue(iconPath(folder("Projects/api")).contains("/plain/dark/blue/folder.png"), iconPath(folder("Projects/api")))
+    }
+
+    func testThemesWithoutFlairUseTheirPlaceArtwork() throws {
+        let custom = root.appendingPathComponent("custom/noflair", isDirectory: true)
+        try FileManager.default.createDirectory(at: custom.appendingPathComponent("places"), withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: Self.bundledThemes.appendingPathComponent("harvest/places/home.png"),
+                                         to: custom.appendingPathComponent("places/home.png"))
+        try Data(#"{"id": "noflair", "name": "No Flair"}"#.utf8).write(to: custom.appendingPathComponent("theme.json"))
+        let theme = try XCTUnwrap(ThemeStore(directories: [custom.deletingLastPathComponent()]).load().first { $0.id == "noflair" })
+        XCTAssertTrue(theme.placeIconURL(for: .home, flair: true)?.path.hasSuffix("/noflair/places/home.png") == true)
+        XCTAssertTrue(theme.placeIconURL(for: .home, appearance: .dark, flair: true)?.path.hasSuffix("/noflair/places/home.png") == true)
     }
 
     func testThemesWithoutPlacesLeavePlacesAlone() throws {
@@ -389,6 +408,52 @@ final class EngineTests: TempDirTestCase {
         engine.applyAllNow()
         XCTAssertNil(setter.iconName(usb.url))
         XCTAssertEqual(engine.journal.count, 0)
+    }
+
+    func testPickleballFlairSwapsHomeAndDisksAndBack() {
+        make(["Volumes/USB/"], in: root)
+        let usb = MountedVolume(url: root.appendingPathComponent("Volumes/USB", isDirectory: true), uuid: "U1", place: .externalDisk)
+        let volumes = FakeVolumes()
+        volumes.volumes = [usb]
+        let boot = FakeBootDisk()
+        let engine = makeEngine(system: SystemPlaces(volumes: volumes, bootDisk: boot))
+        engine.update {
+            $0.themeID = "halloween"
+            $0.themeBootDisk = true
+        }
+        engine.applyAllNow()
+        XCTAssertFalse(engine.settings.pickleballFlair, "flair is off by default")
+        XCTAssertTrue(iconPath(home).hasSuffix("/halloween/places/home.png"))
+        XCTAssertTrue(iconPath(usb.url).hasSuffix("/halloween/places/external-disk.png"))
+        XCTAssertNil(engine.journal[home.path]?.flair)
+        XCTAssertEqual(boot.calls.count, 1)
+
+        engine.update { $0.pickleballFlair = true }
+        engine.applyAllNow()
+        XCTAssertTrue(iconPath(home).hasSuffix("/halloween/flair/home.png"), iconPath(home))
+        XCTAssertTrue(iconPath(usb.url).hasSuffix("/halloween/flair/external-disk.png"), iconPath(usb.url))
+        XCTAssertTrue(iconPath(folder("Documents")).hasSuffix("/halloween/places/documents.png"), "favorites keep the theme's artwork")
+        XCTAssertEqual(engine.journal[home.path]?.flair, true)
+        XCTAssertEqual(boot.calls.count, 1, "the startup disk is not changed, so no password is asked for")
+
+        // Nothing changes on a rescan with the same settings.
+        let before = setter.setCounts
+        engine.applyAllNow()
+        XCTAssertEqual(setter.setCounts, before)
+
+        // The startup disk picks up flair with the next theme.
+        engine.update { $0.themeID = "aqua-gloss" }
+        engine.applyAllNow()
+        XCTAssertEqual(boot.calls.count, 2)
+        XCTAssertTrue(boot.calls[1]?.path.hasSuffix("/aqua-gloss/flair/boot-disk.png") == true, boot.calls[1]?.path ?? "")
+        XCTAssertTrue(iconPath(home).hasSuffix("/aqua-gloss/flair/home.png"))
+
+        // Turned off, Home and the drive go back to the theme's own artwork.
+        engine.update { $0.pickleballFlair = false }
+        engine.applyAllNow()
+        XCTAssertTrue(iconPath(home).hasSuffix("/aqua-gloss/places/home.png"))
+        XCTAssertTrue(iconPath(usb.url).hasSuffix("/aqua-gloss/places/external-disk.png"))
+        XCTAssertNil(engine.journal[home.path]?.flair)
     }
 
     func testDisksAreNotLookedAtUnlessThemed() {
@@ -565,6 +630,8 @@ final class EngineTests: TempDirTestCase {
         XCTAssertFalse(engine.settings.themeBootDisk)
         XCTAssertNil(engine.journal["/tmp/x"]?.appearance)
         XCTAssertEqual(engine.settings.appearance, .system)
+        XCTAssertFalse(engine.settings.pickleballFlair)
+        XCTAssertNil(engine.journal["/tmp/x"]?.flair)
     }
 
     /// Exercises the real Finder icon API. Skipped where the machine cannot set icons (some headless CI hosts).

@@ -25,6 +25,8 @@ public struct JournalEntry: Codable, Equatable, Sendable {
     /// The revision of the bundled folder artwork this icon was drawn with (`Engine.artworkRevision`). Missing in
     /// older journals; a folder whose revision is behind is redrawn once on the next scan.
     public var artworkRevision: Int?
+    /// True when the icon is the theme's Pickleball flair rather than its usual place artwork. Missing means no.
+    public var flair: Bool?
     public var date: Date
 
     public init(path: String, category: FolderCategory, themeID: String, backup: String? = nil, gitExclude: Bool = false,

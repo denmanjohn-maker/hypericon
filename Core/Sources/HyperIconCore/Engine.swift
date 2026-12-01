@@ -259,7 +259,7 @@ public final class Engine {
     @discardableResult
     private func apply(to folder: URL, context: Context) -> Bool {
         if let place = favoritePlace(for: folder, context: context),
-           let icon = context.theme.placeIconURL(for: place, appearance: context.appearance) {
+           let icon = context.theme.placeIconURL(for: place, appearance: context.appearance, flair: context.settings.pickleballFlair) {
             return set({ icon }, on: .folder(folder), category: .folder, place: place, color: nil, context: context)
         }
         let category = resolveCategory(for: folder, context: context)
@@ -284,11 +284,12 @@ public final class Engine {
     private func set(_ makeIcon: () -> URL?, on target: Target, category: FolderCategory, place: Place?, color: FolderColor?,
                      context: Context) -> Bool {
         let existing = journal[target.key]
+        let wantsFlair = context.settings.pickleballFlair && place?.hasFlair == true
         let hasIcon = setter.hasCustomIcon(target.url)
         let mountPath = target.volumeUUID == nil ? nil : target.url.path
         if let existing, existing.themeID == context.theme.id, existing.category == category, existing.place == place,
            existing.color == color, existing.mountPath == mountPath, existing.pendingRestore != true,
-           (existing.appearance ?? .light) == context.appearance,
+           (existing.appearance ?? .light) == context.appearance, (existing.flair ?? false) == wantsFlair,
            place != nil || existing.artworkRevision == Self.artworkRevision, hasIcon {
             return false
         }
@@ -311,6 +312,7 @@ public final class Engine {
         entry.pendingRestore = nil
         entry.appearance = context.appearance
         entry.artworkRevision = place == nil ? Self.artworkRevision : nil
+        entry.flair = wantsFlair ? true : nil
         entry.date = Date()
 
         if existing == nil, hasIcon, !Xattr.has(appliedAttribute, on: target.url) {
@@ -350,7 +352,8 @@ public final class Engine {
             places.append((applications.canonicalFolder, .applications, context.settings.themeFavorites))
         }
         for (url, place, enabled) in places where enabled && !context.scanner.isExcluded(url.path) {
-            guard let icon = context.theme.placeIconURL(for: place, appearance: context.appearance) else { continue }
+            guard let icon = context.theme.placeIconURL(for: place, appearance: context.appearance,
+                                                        flair: context.settings.pickleballFlair) else { continue }
             // /Applications is only writable by administrators; for anyone else this quietly does nothing.
             set({ icon }, on: .folder(url), category: .folder, place: place, color: nil, context: context)
             if journal[url.path] != nil { seen.insert(url.path) }
@@ -368,7 +371,7 @@ public final class Engine {
         default: enabled = false
         }
         if let url, context.scanner.isExcluded(url.canonicalFolder.path) { return nil }
-        return enabled ? context.theme.placeIconURL(for: place, appearance: context.appearance) : nil
+        return enabled ? context.theme.placeIconURL(for: place, appearance: context.appearance, flair: settings.pickleballFlair) : nil
     }
 
     /// The kinds of disk that are themed in `settings`.

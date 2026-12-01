@@ -157,90 +157,110 @@ window.HYPERICON = {
    "label": "Network shares"
   }
  ],
+ "flair": [
+  "home",
+  "boot-disk",
+  "external-disk",
+  "network-disk"
+ ],
  "themes": [
   {
    "id": "halloween",
    "name": "Halloween",
    "group": "Holidays",
-   "description": "Jack-o'-lanterns with the symbol carved and candle-lit."
+   "description": "Jack-o'-lanterns with the symbol carved and candle-lit.",
+   "flair": true
   },
   {
    "id": "harvest",
    "name": "Harvest",
    "group": "Holidays",
-   "description": "Wooden crates with branded symbols and a sheaf of wheat."
+   "description": "Wooden crates with branded symbols and a sheaf of wheat.",
+   "flair": true
   },
   {
    "id": "thanksgiving",
    "name": "Thanksgiving",
    "group": "Holidays",
-   "description": "A turkey's feather fan behind a pilgrim buckle."
+   "description": "A turkey's feather fan behind a pilgrim buckle.",
+   "flair": true
   },
   {
    "id": "valentine",
    "name": "Valentine",
    "group": "Holidays",
-   "description": "Love letters sealed with a wax heart."
+   "description": "Love letters sealed with a wax heart.",
+   "flair": true
   },
   {
    "id": "winter-holiday",
    "name": "Winter Holiday",
    "group": "Holidays",
-   "description": "A gift tag with holly on every folder."
+   "description": "A gift tag with holly on every folder.",
+   "flair": true
   },
   {
    "id": "scifi-hud",
    "name": "Sci-Fi HUD",
    "group": "Sci-Fi",
-   "description": "Riveted console screens with holographic symbols."
+   "description": "Riveted console screens with holographic symbols.",
+   "flair": true
   },
   {
    "id": "neon-arcade",
    "name": "Neon Arcade",
    "group": "80s",
-   "description": "Arcade cabinets with neon symbols on the screen."
+   "description": "Arcade cabinets with neon symbols on the screen.",
+   "flair": true
   },
   {
    "id": "synthwave-84",
    "name": "Synthwave '84",
    "group": "80s",
-   "description": "Cassette tapes with striped labels."
+   "description": "Cassette tapes with striped labels.",
+   "flair": true
   },
   {
    "id": "8-bit-pixel",
    "name": "8-Bit Pixel",
    "group": "Computer Retro",
-   "description": "Chunky low-resolution pixel badges."
+   "description": "Chunky low-resolution pixel badges.",
+   "flair": true
   },
   {
    "id": "green-phosphor",
    "name": "Green Phosphor CRT",
    "group": "Computer Retro",
-   "description": "Beige terminals with a glowing green screen."
+   "description": "Beige terminals with a glowing green screen.",
+   "flair": true
   },
   {
    "id": "aqua-gloss",
    "name": "Aqua Gloss",
    "group": "OS Classics",
-   "description": "Glossy pinstriped gel badges from the early 2000s."
+   "description": "Glossy pinstriped gel badges from the early 2000s.",
+   "flair": true
   },
   {
    "id": "nineties-desktop",
    "name": "Nineties Desktop",
    "group": "OS Classics",
-   "description": "Little windows with title bars and hard shadows."
+   "description": "Little windows with title bars and hard shadows.",
+   "flair": true
   },
   {
    "id": "platinum-classic",
    "name": "Platinum Classic",
    "group": "OS Classics",
-   "description": "Bevelled grey plates in the style of late-90s desktops."
+   "description": "Bevelled grey plates in the style of late-90s desktops.",
+   "flair": true
   },
   {
    "id": "pickleball",
    "name": "Pickleball",
    "group": "Sports",
-   "description": "Paddles and perforated balls; a floodlit night court in dark mode."
+   "description": "Paddles and perforated balls; a floodlit night court in dark mode.",
+   "flair": true
   }
  ]
 };

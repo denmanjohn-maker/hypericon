@@ -33,8 +33,14 @@ public struct Theme: Identifiable, Equatable, Sendable {
     /// Standalone artwork for a favorite folder, the home folder or a disk, from the theme's `places/` folder.
     /// Unlike folder artwork it is used as the whole icon, and there is no fallback to folder artwork: a theme
     /// without it leaves that place alone.
-    public func placeIconURL(for place: Place, appearance: Appearance = .light) -> URL? {
-        Self.find(["places/\(place.rawValue).png"], in: directory, appearance: appearance)
+    ///
+    /// With `flair`, the home folder and disks use the theme's Pickleball flair from its `flair/` folder instead,
+    /// when the theme has it, and its usual place artwork otherwise.
+    public func placeIconURL(for place: Place, appearance: Appearance = .light, flair: Bool = false) -> URL? {
+        if flair, place.hasFlair, let url = Self.find(["flair/\(place.rawValue).png"], in: directory, appearance: appearance) {
+            return url
+        }
+        return Self.find(["places/\(place.rawValue).png"], in: directory, appearance: appearance)
     }
 
     public var previewURL: URL { previewURL(for: .light) }
