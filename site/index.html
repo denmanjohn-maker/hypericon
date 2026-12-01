@@ -7,14 +7,26 @@
 <meta name="description" content="HyperIcon is a macOS menu bar utility that gives every Finder folder an icon based on its contents, and lets you switch the whole icon theme in one click. Fully reversible.">
 <meta property="og:title" content="HyperIcon — Finder folders that show what's inside">
 <meta property="og:description" content="Content-aware folder icons for macOS with one-click themes. Fully reversible.">
-<meta property="og:image" content="assets/screenshot-halloween.png">
-<link rel="icon" href="assets/app-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://denmanjohn-maker.github.io/hypericon/">
+<meta property="og:image" content="https://denmanjohn-maker.github.io/hypericon/assets/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0d0e14">
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="preload" href="fonts/space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+@font-face { font-family: "Space Grotesk"; src: url("fonts/space-grotesk.woff2") format("woff2"); font-weight: 300 700; font-display: swap; }
+@font-face { font-family: "Inter"; src: url("fonts/inter.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
 :root {
   --bg: #0d0e14; --panel: #161823; --panel-2: #1e2130; --line: #2b2f42;
   --text: #eef0f7; --muted: #a3a9bf; --accent: #7aa7ff; --scene: #23262f;
   --radius: 14px;
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --display: "Space Grotesk", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
@@ -22,10 +34,13 @@ body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.55; 
 a { color: inherit; }
 img { max-width: 100%; }
 .wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
-h1, h2, h3 { line-height: 1.15; margin: 0; letter-spacing: -0.02em; }
-h1 { font-size: clamp(2.2rem, 5.2vw, 3.7rem); font-weight: 800; }
-h2 { font-size: clamp(1.6rem, 3.2vw, 2.3rem); font-weight: 750; }
-h3 { font-size: 1.08rem; font-weight: 650; }
+h1, h2, h3 { line-height: 1.1; margin: 0; letter-spacing: -0.03em; font-family: var(--display); }
+h1 { font-size: clamp(2.6rem, 6.4vw, 4.6rem); font-weight: 700; }
+h2 { font-size: clamp(1.8rem, 3.6vw, 2.6rem); font-weight: 700; }
+h3 { font-size: 1.15rem; font-weight: 600; letter-spacing: -0.01em; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+.skip { position: absolute; left: 12px; top: -48px; z-index: 10; background: var(--panel-2); padding: 8px 14px; border-radius: 8px; }
+.skip:focus { top: 12px; }
 p { margin: 0; }
 .muted { color: var(--muted); }
 .accent { color: var(--accent); transition: color .3s; }
@@ -35,6 +50,8 @@ nav .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; te
 nav .brand img { width: 34px; height: 34px; }
 nav a.link { color: var(--muted); text-decoration: none; font-size: .95rem; }
 nav a.link:hover { color: var(--text); }
+nav .btn { padding: 8px 16px; font-size: .92rem; }
+nav .brand { font-family: var(--display); font-size: 1.15rem; }
 @media (max-width: 640px) { nav a.link.hide-s { display: none; } }
 
 .btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 999px; font-weight: 650;
@@ -44,7 +61,7 @@ nav a.link:hover { color: var(--text); }
 .btn svg { width: 18px; height: 18px; }
 
 header.hero { padding: 34px 0 20px; text-align: center; }
-header.hero p.lead { max-width: 660px; margin: 18px auto 26px; font-size: 1.14rem; color: var(--muted); }
+header.hero p.lead { max-width: 600px; margin: 18px auto 26px; font-size: 1.14rem; color: var(--muted); }
 .cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
 .fine { margin-top: 14px; font-size: .86rem; color: var(--muted); }
 
@@ -84,7 +101,7 @@ header.hero p.lead { max-width: 660px; margin: 18px auto 26px; font-size: 1.14re
 .scene.dark { background: linear-gradient(160deg, #1c1e26 0%, #0f1014 70%); }
 .scene.dark .window { background: #14151b; }
 .picker { max-height: 372px; overflow: auto; padding: 10px 12px 12px; }
-.picker h4 { margin: 8px 0 6px; font-size: 10px; letter-spacing: .08em; color: #9093a3; font-weight: 650; }
+.picker .group { margin: 8px 0 6px; font-size: 10px; letter-spacing: .08em; color: #9093a3; font-weight: 650; }
 .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 8px; }
 .card { all: unset; display: block; min-width: 0; cursor: pointer; text-align: center; font-size: 10.5px; color: #dfe1ea; border-radius: 8px; }
 .card .thumb { background: #30333d; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 5px; border-radius: 8px; border: 1px solid rgba(255,255,255,.14); margin-bottom: 4px; }
@@ -143,7 +160,7 @@ section { padding: 84px 0 0; }
   background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M5 9.5l2.6 2.6L13 6.6' fill='none' stroke='%230d0e14' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain; transition: background-color .3s; }
 pre { margin: 0; background: #0a0b10; border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; overflow-x: auto;
   font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace; font-size: .86rem; color: #cfd3e3; }
-pre .c { color: #6f768f; }
+pre .c { color: #8a91aa; }
 
 .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-top: 30px; }
 .shots figure { margin: 0; }
@@ -162,22 +179,27 @@ details p { color: var(--muted); margin-top: 10px; max-width: 760px; }
 
 footer { margin-top: 90px; border-top: 1px solid var(--line); padding: 30px 0 50px; color: var(--muted); font-size: .9rem; }
 footer .wrap { display: flex; gap: 20px; flex-wrap: wrap; justify-content: space-between; }
+footer .more { flex-basis: 100%; margin: 0; border-top: 1px solid var(--line); padding-top: 18px; }
+footer a { color: var(--muted); } footer a:hover { color: var(--text); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
 </style>
 </head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
 <div class="wrap">
   <nav>
-    <a class="brand" href="#top"><img src="assets/app-icon.png" alt="">HyperIcon</a>
+    <a class="brand" href="#top"><img src="assets/app-icon.png" alt="" width="34" height="34">HyperIcon</a>
     <a class="link hide-s" href="#how">How it works</a>
     <a class="link hide-s" href="#themes">Themes</a>
     <a class="link hide-s" href="#reversible">Reversible</a>
-    <a class="link" href="https://github.com/denmanjohn-maker/hypericon">GitHub</a>
+    <a class="link hide-s" href="https://github.com/denmanjohn-maker/hypericon">GitHub</a>
+    <a class="btn primary" href="https://github.com/denmanjohn-maker/hypericon/releases/latest/download/HyperIcon.dmg">Download</a>
   </nav>
+  <main id="main">
 
   <header class="hero" id="top">
     <h1>Folders that show<br><span class="accent">what's inside.</span></h1>
-    <p class="lead">HyperIcon is a macOS menu bar utility that looks inside each Finder folder, gives it a matching icon, and lets you restyle every one of them with a single click. The folder colour stays yours: set it with a Finder tag.</p>
+    <p class="lead">A macOS menu bar app that looks inside each Finder folder and gives it a matching icon. Restyle every folder with one click, and put it all back just as easily.</p>
     <div class="cta">
       <a class="btn primary" href="https://github.com/denmanjohn-maker/hypericon/releases/latest/download/HyperIcon.dmg">
         <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v10m0 0l-4-4m4 4l4-4M4 16h12"/></svg>
@@ -239,7 +261,7 @@ footer .wrap { display: flex; gap: 20px; flex-wrap: wrap; justify-content: space
   <section id="themes">
     <p class="kicker">Themes</p>
     <h2>Fourteen themes, light and dark. One click each.</h2>
-    <p class="sub">Each theme adds its own artwork to the folder: a carved pumpkin, a gift tag, a cassette tape, an arcade screen, a pickleball paddle. The symbol on it tells you what is inside, and the folder keeps the colour you gave it. Every theme covers all 27 folder types, and draws its own artwork for your disks, home folder and favorites: a bubbling cauldron for Macintosh HD, a snow globe, a chrome boombox. Each theme also has a dark version, and HyperIcon switches between them when your Mac changes between light and dark mode. Select one to try it on this page, and use the Light and Dark buttons in the panel above to compare.</p>
+    <p class="sub">Each theme adds its own artwork to the folder (a carved pumpkin, a cassette tape, an arcade screen, a pickleball paddle) while the symbol tells you what is inside. Every theme covers all 27 folder types plus your disks, Home and favorites, and has a dark version that follows your Mac’s appearance. Select one to try it on this page.</p>
     <div class="gallery" id="gallery"></div>
   </section>
 
@@ -267,7 +289,7 @@ footer .wrap { display: flex; gap: 20px; flex-wrap: wrap; justify-content: space
           <li><b>Already deleted the app?</b> A small script on the releases page removes every HyperIcon icon without it.</li>
         </ul>
       </div>
-      <pre><span class="c"># From the menu bar: Restore Original Icons…</span>
+      <pre tabindex="0" aria-label="Restore commands"><span class="c"># From the menu bar: Restore Original Icons…</span>
 <span class="c"># or from Terminal:</span>
 /Applications/HyperIcon.app/Contents/MacOS/HyperIcon restore
 
@@ -299,9 +321,11 @@ bash restore-icons.sh</pre>
       <details><summary>How do I uninstall it?</summary><p>Choose Restore Original Icons from the menu, quit HyperIcon, and move it to the Trash.</p></details>
     </div>
   </section>
+  </main>
 </div>
 
-<footer><div class="wrap"><span>HyperIcon is open source under the MIT license.</span><span><a href="https://github.com/denmanjohn-maker/hypericon">GitHub</a> · <a href="https://github.com/denmanjohn-maker/hypericon/releases">Releases</a> · <a href="https://github.com/denmanjohn-maker/hypericon/issues">Report a problem</a></span></div></footer>
+<footer><div class="wrap"><span>HyperIcon is open source under the MIT license.</span><span><a href="https://github.com/denmanjohn-maker/hypericon">GitHub</a> · <a href="https://github.com/denmanjohn-maker/hypericon/releases">Releases</a> · <a href="https://github.com/denmanjohn-maker/hypericon/issues">Report a problem</a></span>
+<p class="more">More apps from the same developer: <a href="https://denmanjohn-maker.github.io/glimpse/">Glimpse</a> · <a href="https://denmanjohn-maker.github.io/macdisksleuth/">MacDiskSleuth</a> · <a href="https://denmanjohn-maker.github.io/pickleball-screensaver/">Pickleball Screensaver</a> · <a href="https://denmanjohn-maker.github.io/pickleball-training-genie-ios/">Pickleball Genie</a></p></div></footer>
 
 <script src="assets/themes.js"></script>
 <script>
@@ -380,7 +404,7 @@ bash restore-icons.sh</pre>
   var picker = document.getElementById('picker'), gallery = document.getElementById('gallery'), buttons = [];
   var cards = null;
   data.themes.forEach(function (t) {
-    if (!cards) { picker.appendChild(el('h4', '', 'THEMES')); cards = el('div', 'cards'); picker.appendChild(cards); }
+    if (!cards) { picker.appendChild(el('p', 'group', 'THEMES')); cards = el('div', 'cards'); picker.appendChild(cards); }
     var c = el('button', 'card'), thumb = el('div', 'thumb');
     ['folder', 'git', 'images', 'music'].forEach(function (cat) { thumb.appendChild(icon(cat, t.id)); });
     c.appendChild(thumb); c.appendChild(el('span', '', t.name)); c.type = 'button'; c.dataset.id = t.id; cards.appendChild(c); buttons.push(c);
