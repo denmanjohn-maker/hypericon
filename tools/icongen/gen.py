@@ -167,9 +167,13 @@ def base_folder(colour, dark=False):
 # No folder and no background: everything outside the object stays transparent.
 
 CX, CY = 256, 312          # centre of the folder front
+# The artwork is drawn at its authored size and then scaled up about the centre of the folder face so the
+# object fills nearly the whole front and the symbol reads at Finder sizes.
+FACE_CX, FACE_CY = 256, 307
+ART_SCALE = 1.3
 
 
-def art(cat, obj, *, glyph, gcenter=(CX, CY), gsize=96, gfilter=None, defs="", top="", shadow=True):
+def art(cat, obj, *, glyph, gcenter=(CX, CY), gsize=96, gfilter=None, defs="", top="", shadow=True, scale=ART_SCALE):
     gx, gy = gcenter[0] - gsize / 2, gcenter[1] - gsize / 2
     gf = f' filter="url(#{gfilter})"' if gfilter else ""
     g = ""
@@ -181,7 +185,8 @@ def art(cat, obj, *, glyph, gcenter=(CX, CY), gsize=96, gfilter=None, defs="", t
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{SIZE}" height="{SIZE}" viewBox="0 0 {SIZE} {SIZE}">'
             f'<defs>{FILTERS}<filter id="oshadow" x="-20%" y="-20%" width="140%" height="150%">'
             '<feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#000" flood-opacity=".35"/></filter>'
-            f'{defs}</defs><g{sh}>{obj}</g>{g}{top}</svg>')
+            f'{defs}</defs><g transform="translate({FACE_CX} {FACE_CY}) scale({scale}) translate({-FACE_CX} {-FACE_CY})">'
+            f'<g{sh}>{obj}</g>{g}{top}</g></svg>')
 
 
 def halloween(cat):
@@ -212,7 +217,7 @@ def winter(cat):
     holly = ('<g transform="translate(330 226) rotate(20)">'
              f'<path d="{LEAF}" transform="translate(-58 0) scale(.9)" fill="#1f7a45"/><path d="{LEAF}" transform="rotate(-50) scale(.9)" fill="#2a8f53"/>'
              '<circle cx="-4" cy="4" r="9" fill="#d62b2b"/><circle cx="10" cy="-6" r="9" fill="#e23b3b"/><circle cx="12" cy="12" r="8" fill="#c21f1f"/></g>')
-    return art(cat, tag + string, glyph="#1f6b40", gcenter=(268, 322), gsize=100, top=holly)
+    return art(cat, tag + string, glyph="#1f6b40", gcenter=(268, 322), gsize=100, top=holly, scale=1.2)
 
 
 def thanksgiving(cat):
@@ -226,7 +231,7 @@ def thanksgiving(cat):
     buckle = ('<rect x="186" y="262" width="140" height="132" rx="14" fill="url(#gold)"/>'
               '<rect x="204" y="280" width="104" height="96" rx="6" fill="#2b1d12"/>'
               '<rect x="192" y="268" width="128" height="120" rx="11" fill="none" stroke="#fff3c4" stroke-width="2" opacity=".7"/>')
-    return art(cat, fan + buckle, glyph="#f6d568", gcenter=(256, 328), gsize=74,
+    return art(cat, fan + buckle, glyph="#f6d568", gcenter=(256, 328), gsize=84,
                defs=lin("gold", [(0, "#f6d568"), (1, "#c8922a")], x2=1))
 
 
@@ -237,8 +242,8 @@ def valentine(cat):
            '<path d="M150 384 226 318M362 384 286 318" stroke="#f0c2cf" stroke-width="3"/>')
     seal = (f'<path d="{HEART}" transform="translate(176 232) scale(8)" fill="url(#wax)"/>'
             f'<path d="{HEART}" transform="translate(190 246) scale(6.6)" fill="none" stroke="#f17d97" stroke-width=".35"/>')
-    return art(cat, env + seal, glyph="#ffe4ea", gcenter=(256, 318), gsize=76,
-               defs=lin("wax", [(0, "#e0365d"), (1, "#a8102f")]))
+    return art(cat, env + seal, glyph="#ffe4ea", gcenter=(256, 318), gsize=88,
+               defs=lin("wax", [(0, "#e0365d"), (1, "#a8102f")]), scale=1.35)
 
 
 def harvest(cat):
@@ -264,7 +269,7 @@ def scifi(cat):
              + "".join(f'<circle cx="{x}" cy="{y}" r="4" fill="#c6cfd8"/>' for x, y in ((160, 232), (352, 232), (160, 396), (352, 396)))
              + '<rect x="190" y="390" width="40" height="6" rx="3" fill="#3ddc84"/><rect x="236" y="390" width="20" height="6" rx="3" fill="#ffc233"/>')
     return art(cat, panel, glyph="#7df7ff", gfilter="glow", gcenter=(256, 311), gsize=96,
-               defs=lin("gm2", [(0, "#8794a2"), (1, "#56616e")]))
+               defs=lin("gm2", [(0, "#8794a2"), (1, "#56616e")]), scale=1.35)
 
 
 def synthwave(cat):
@@ -278,7 +283,7 @@ def synthwave(cat):
             '<rect x="200" y="366" width="112" height="26" rx="13" fill="#15151a"/>'
             f'<g transform="translate(222 379)">{reel}</g><g transform="translate(290 379)">{reel}</g>'
             + "".join(f'<circle cx="{x}" cy="{y}" r="4" fill="#8c8c98"/>' for x, y in ((140, 248), (372, 248), (140, 390), (372, 390))))
-    return art(cat, tape, glyph="#2a2a33", gcenter=(256, 306), gsize=66)
+    return art(cat, tape, glyph="#2a2a33", gcenter=(256, 308), gsize=74)
 
 
 def neon(cat):
@@ -288,7 +293,7 @@ def neon(cat):
            f'<text x="256" y="241" {MONO} font-size="15" text-anchor="middle" fill="#b3261e" letter-spacing="3">ARCADE</text>'
            '<rect x="180" y="256" width="152" height="118" rx="14" fill="#05060c" stroke="#3a3f58" stroke-width="6"/>'
            '<circle cx="204" cy="390" r="7" fill="#e23b3b"/><circle cx="292" cy="390" r="6" fill="#ffd23f"/><circle cx="312" cy="390" r="6" fill="#3ddc84"/>')
-    return art(cat, cab, glyph="#ff4fd8", gfilter="neon", gcenter=(256, 315), gsize=88)
+    return art(cat, cab, glyph="#ff4fd8", gfilter="neon", gcenter=(256, 315), gsize=88, scale=1.4)
 
 
 def crt(cat):
@@ -300,14 +305,14 @@ def crt(cat):
             '<circle cx="340" cy="378" r="4" fill="#3ddc84"/>')
     return art(cat, term, glyph="#35ff6a", gfilter="glow", gcenter=(256, 302), gsize=84,
                defs=lin("bz", [(0, "#e8e0cc"), (1, "#c9c0aa")])
-               + '<pattern id="sl" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="2" fill="#35ff6a" opacity=".1"/></pattern>')
+               + '<pattern id="sl" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="2" fill="#35ff6a" opacity=".1"/></pattern>', scale=1.4)
 
 
 def pixel(cat):
     """A chunky pixel-art badge."""
     badge = ('<rect x="164" y="226" width="184" height="172" fill="#ffb52e" stroke="#2b1600" stroke-width="14"/>'
              '<rect x="171" y="233" width="170" height="12" fill="#ffe08a"/><rect x="171" y="379" width="170" height="12" fill="#d98a17"/>')
-    return art(cat, badge, glyph="#2b1600", gcenter=(256, 312), gsize=110, shadow=False)
+    return art(cat, badge, glyph="#2b1600", gcenter=(256, 312), gsize=110, shadow=False, scale=1.45)
 
 
 def platinum(cat):
@@ -315,7 +320,7 @@ def platinum(cat):
     plate = ('<rect x="160" y="232" width="192" height="164" fill="#dcdcdc" stroke="#15152b" stroke-width="4"/>'
              '<path d="M164 392V236H348" fill="none" stroke="#fff" stroke-width="5"/>'
              '<path d="M348 238V392H166" fill="none" stroke="#8e8e9e" stroke-width="5"/>')
-    return art(cat, plate, glyph="#24244f", gcenter=(256, 314), gsize=104, shadow=False)
+    return art(cat, plate, glyph="#24244f", gcenter=(256, 314), gsize=104, shadow=False, scale=1.45)
 
 
 def nineties(cat):
@@ -325,7 +330,7 @@ def nineties(cat):
            '<rect x="164" y="232" width="178" height="22" fill="#00007a"/>'
            '<rect x="326" y="236" width="12" height="14" fill="#c0c0c0" stroke="#000" stroke-width="1.5"/>'
            '<rect x="164" y="258" width="178" height="126" fill="#fff" stroke="#808080" stroke-width="2"/>')
-    return art(cat, win, glyph="#010101", gcenter=(253, 321), gsize=92, shadow=False)
+    return art(cat, win, glyph="#010101", gcenter=(253, 321), gsize=92, shadow=False, scale=1.45)
 
 
 def aqua(cat):
@@ -335,7 +340,7 @@ def aqua(cat):
            '<rect x="160" y="236" width="192" height="156" rx="40" fill="url(#ps)"/>')
     return art(cat, gel, glyph="#1f6fd1", gfilter="emboss", gcenter=(256, 318), gsize=96,
                defs=lin("gel", [(0, "#ffffff"), (1, "#cfe2f6")])
-               + '<pattern id="ps" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="1.3" fill="#7aa9d8" opacity=".14"/></pattern>')
+               + '<pattern id="ps" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="1.3" fill="#7aa9d8" opacity=".14"/></pattern>', scale=1.45)
 
 
 def pickleball(cat, dark=False):
@@ -358,7 +363,7 @@ def pickleball(cat, dark=False):
     defs = places.Pickleball.defs(p) + glow
     top = (f'<circle cx="338" cy="374" r="62" fill="url(#flood)"/>' if dark else "") + f'<g filter="url(#oshadow)">{ball}</g>'
     return art(cat, paddle, glyph=p["glyph"], gfilter="softglow" if dark else "gshadow", gcenter=(238, 280), gsize=86,
-               defs=defs, top=top)
+               defs=defs, top=top, scale=1.2)
 
 
 # `night` is the theme's dark-appearance palette (see night.py). Themes with `native_dark` draw their dark
@@ -545,7 +550,7 @@ def main():
                     img = pixelate(img, t["pixel"])
                 img.save(p, optimize=True)
         meta = {k: t[k] for k in ("id", "name", "group", "description")}
-        meta.update(version=5, format="artwork", author="HyperIcon", appearances=["light", "dark"],
+        meta.update(version=6, format="artwork", author="HyperIcon", appearances=["light", "dark"],
                     categories=CATEGORIES, places=PLACES)
         with open(os.path.join(d, "theme.json"), "w") as f:
             json.dump(meta, f, indent=2)

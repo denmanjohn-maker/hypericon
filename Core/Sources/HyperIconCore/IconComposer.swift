@@ -10,9 +10,23 @@ enum IconComposer {
         return CGImageSourceCreateImageAtIndex(source, 0, nil)
     }
 
-    /// Returns `destination` if it was written (or already exists), nil on failure.
+    private static func modified(_ url: URL) -> Date? {
+        (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+    }
+
+    /// A cached icon is reused only if it is newer than the artwork and folder it was drawn from, so an
+    /// updated theme (or a new app version with redrawn artwork) replaces it.
+    private static func isFresh(_ destination: URL, sources: [URL]) -> Bool {
+        guard let built = modified(destination) else { return false }
+        return sources.allSatisfy { source in
+            guard let date = modified(source) else { return true }
+            return date <= built
+        }
+    }
+
+    /// Returns `destination` if it was written (or is already up to date), nil on failure.
     static func compose(base: URL?, artwork: URL, to destination: URL) -> URL? {
-        if FileManager.default.fileExists(atPath: destination.path) { return destination }
+        if isFresh(destination, sources: [artwork] + (base.map { [$0] } ?? [])) { return destination }
         guard let art = load(artwork) else { return nil }
         let folder = base.flatMap(load)
         let width = folder?.width ?? art.width

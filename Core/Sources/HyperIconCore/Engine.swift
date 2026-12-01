@@ -288,7 +288,8 @@ public final class Engine {
         let mountPath = target.volumeUUID == nil ? nil : target.url.path
         if let existing, existing.themeID == context.theme.id, existing.category == category, existing.place == place,
            existing.color == color, existing.mountPath == mountPath, existing.pendingRestore != true,
-           (existing.appearance ?? .light) == context.appearance, hasIcon {
+           (existing.appearance ?? .light) == context.appearance,
+           place != nil || existing.artworkRevision == Self.artworkRevision, hasIcon {
             return false
         }
         if let uuid = target.volumeUUID {
@@ -309,6 +310,7 @@ public final class Engine {
         entry.mountPath = mountPath
         entry.pendingRestore = nil
         entry.appearance = context.appearance
+        entry.artworkRevision = place == nil ? Self.artworkRevision : nil
         entry.date = Date()
 
         if existing == nil, hasIcon, !Xattr.has(appliedAttribute, on: target.url) {
@@ -420,6 +422,9 @@ public final class Engine {
     }
 
     private static let bootDiskKey = "volume:boot"
+    /// Bump when the bundled folder artwork is redrawn, so folders themed by an older version get the new icons.
+    /// 2: artwork enlarged to fill the folder face.
+    static let artworkRevision = 2
 
     /// Themes or restores the startup disk. Each change asks for a password, so it only happens when the wanted
     /// icon differs from what was applied, and a cancelled prompt is not repeated until settings change.

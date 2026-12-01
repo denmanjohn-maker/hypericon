@@ -277,6 +277,30 @@ final class EngineTests: TempDirTestCase {
         XCTAssertEqual(engine.appearance, .light)
     }
 
+    func testFoldersThemedWithOlderArtworkAreRedrawnOnce() throws {
+        let engine = makeEngine()
+        engine.update { $0.themeID = "halloween" }
+        engine.applyAllNow()
+        let api = folder("Projects/api")
+        XCTAssertEqual(engine.journal[api.path]?.artworkRevision, Engine.artworkRevision)
+        XCTAssertNil(engine.journal[home.path]?.artworkRevision)
+
+        // A journal written by a version with older artwork has no revision.
+        var old = try XCTUnwrap(engine.journal[api.path])
+        old.artworkRevision = nil
+        engine.journal.record(old)
+        let before = setter.setCounts
+        engine.applyAllNow()
+        XCTAssertEqual(setter.setCounts[api], (before[api] ?? 0) + 1)
+        XCTAssertEqual(setter.setCounts[home], before[home])
+        XCTAssertEqual(engine.journal[api.path]?.artworkRevision, Engine.artworkRevision)
+
+        // Up to date now, so nothing changes.
+        let after = setter.setCounts
+        engine.applyAllNow()
+        XCTAssertEqual(setter.setCounts, after)
+    }
+
     func testThemesWithoutDarkArtworkUseTheirLightArtworkOnDarkFolders() throws {
         let custom = root.appendingPathComponent("custom/plain", isDirectory: true)
         try FileManager.default.createDirectory(at: custom, withIntermediateDirectories: true)
