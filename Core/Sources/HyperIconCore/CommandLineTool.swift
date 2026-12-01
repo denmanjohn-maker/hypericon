@@ -8,8 +8,10 @@ public enum CommandLineTool {
     Usage: hypericon <command>
 
       themes            List available themes
-      apply <theme-id> [--appearance system|light|dark]
-                        Apply a theme to the home folder, optionally pinning its light or dark artwork
+      apply <theme-id> [--appearance system|light|dark] [--no-restart-finder]
+                        Apply a theme to the home folder, optionally pinning its light or dark artwork.
+                        Finder is restarted afterwards so the new icons show, unless --no-restart-finder
+                        is passed or the setting is off.
       status            Show the active theme and how many folders are themed
       classify <path>   Show which icon a folder would get
       restore [--deep]  Remove every HyperIcon icon (folders, favorites, Home and disks) and put originals back.
@@ -44,6 +46,10 @@ public enum CommandLineTool {
             }
             engine.applyAllNow()
             print("Themed \(engine.journal.count) folders with \(arguments[1]) (\(engine.appearance.rawValue)).")
+            if engine.settings.restartFinderAfterThemeChange, !arguments.contains("--no-restart-finder") {
+                FinderRelauncher.relaunch()
+                print("Restarted Finder so the new icons show.")
+            }
         case "status":
             let settings = engine.settings
             print("Theme: \(settings.themeID ?? "none")\(settings.paused ? " (paused)" : "")")

@@ -83,6 +83,7 @@ Each one is a setting under **Settings → Disks & favorites**:
 
 Some things macOS does not allow an app to change:
 
+- **Finder caches icons.** After you pick a new theme, HyperIcon restarts Finder once the icons are applied so the new ones show; open Finder windows come back on their own. Turn this off with **Settings → General → Restart Finder after changing themes**.
 - **The Finder sidebar** always draws its own small symbols for Favorites and Locations. Your themed favorites show in Finder windows, the path bar, Get Info and the Dock.
 - **The "Computer" icon** (Go → Computer) comes from a system file protected by System Integrity Protection. Macintosh HD and your home folder carry the theme instead.
 
@@ -158,7 +159,7 @@ The app binary doubles as a command line tool:
 | Command | What it does |
 | --- | --- |
 | `themes` | List available themes |
-| `apply <theme-id>` | Apply a theme to the home folder |
+| `apply <theme-id> [--no-restart-finder]` | Apply a theme to the home folder, then restart Finder so the new icons show (skipped with `--no-restart-finder` or when the setting is off) |
 | `status` | Show the active theme and themed folder count |
 | `classify <path>` | Show which icon a folder would get |
 | `restore [--deep]` | Put original icons back |

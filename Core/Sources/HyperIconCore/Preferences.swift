@@ -55,6 +55,8 @@ public struct Preferences: Codable, Equatable, Sendable {
     /// Pickleball flair: the home folder and disks get a heart-shaped pickleball, a court, crossed paddles and a
     /// flaming ball, drawn in the current theme's style.
     public var pickleballFlair = false
+    /// Restart Finder once a newly picked theme has been applied, so Finder stops showing the old, cached icons.
+    public var restartFinderAfterThemeChange = true
 
     public init() {}
 
@@ -75,6 +77,7 @@ public struct Preferences: Codable, Equatable, Sendable {
         declinedBootDiskChange = try c.decodeIfPresent(String.self, forKey: .declinedBootDiskChange)
         appearance = (try? c.decodeIfPresent(AppearancePreference.self, forKey: .appearance)) ?? .system
         pickleballFlair = try c.decodeIfPresent(Bool.self, forKey: .pickleballFlair) ?? false
+        restartFinderAfterThemeChange = try c.decodeIfPresent(Bool.self, forKey: .restartFinderAfterThemeChange) ?? true
     }
 
     public static func load(from url: URL) -> Preferences {

@@ -27,6 +27,9 @@ final class AppModel: ObservableObject {
     private var watcher: FolderWatcher?
     private var volumeObservers: [NSObjectProtocol] = []
     private var appearanceObserver: NSObjectProtocol?
+    /// A new theme was picked and Finder should restart once it has been applied. Stays set when the scan is
+    /// stopped by a newer change, so Finder restarts once, after the last scan finishes.
+    private var finderRestartPending = false
 
     init() {
         let paths = AppPaths()
@@ -97,10 +100,22 @@ final class AppModel: ObservableObject {
         engine.update(body)
         preferences = engine.settings
         currentAppearance = engine.appearance
-        if rescan { engine.applyAll() }
+        if rescan {
+            engine.applyAll { [weak self] finished in
+                Task { @MainActor in self?.scanFinished(finished) }
+            }
+        }
+    }
+
+    private func scanFinished(_ finished: Bool) {
+        guard finished, finderRestartPending else { return }
+        finderRestartPending = false
+        if preferences.restartFinderAfterThemeChange { FinderRelauncher.relaunch() }
     }
 
     func select(_ theme: Theme) {
+        // Finder caches folder icons, so it only shows a new theme's icons after it restarts.
+        if theme.id != preferences.themeID { finderRestartPending = true }
         change {
             $0.themeID = theme.id
             $0.paused = false
@@ -115,6 +130,7 @@ final class AppModel: ObservableObject {
     func setOverrideCustomIcons(_ value: Bool) { change { $0.overrideCustomIcons = value } }
     func setPreferGit(_ value: Bool) { change { $0.preferGit = value } }
     func setMatchTagColor(_ value: Bool) { change { $0.matchTagColor = value } }
+    func setRestartFinder(_ value: Bool) { change(rescan: false) { $0.restartFinderAfterThemeChange = value } }
     /// Changes one of the "Disks & favorites" settings and rescans.
     func setPlaceOption(_ option: WritableKeyPath<Preferences, Bool>, _ value: Bool) {
         change {
