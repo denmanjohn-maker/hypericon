@@ -12,6 +12,12 @@ struct SettingsView: View {
         Form {
             Section("General") {
                 Toggle("Open HyperIcon at login", isOn: $model.launchAtLogin)
+                Toggle("Restart Finder after changing themes",
+                       isOn: Binding(get: { model.preferences.restartFinderAfterThemeChange },
+                                     set: { model.setRestartFinder($0) }))
+                Text("Finder keeps showing the old icons until it restarts. Open Finder windows reopen on their own.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 Stepper("Theme folders up to \(model.preferences.maxDepth) levels below your home folder",
                         value: Binding(get: { model.preferences.maxDepth }, set: { model.setMaxDepth($0) }), in: 1...8)
             }

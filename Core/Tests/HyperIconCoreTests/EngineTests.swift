@@ -71,6 +71,36 @@ final class EngineTests: TempDirTestCase {
         XCTAssertEqual(engine.journal.count, 0)
     }
 
+    /// The app restarts Finder only after a scan that finished, so the result must say whether it did.
+    func testApplyReportsWhetherTheScanFinished() {
+        let engine = makeEngine()
+        XCTAssertFalse(engine.applyAllNow(), "no theme picked: nothing is applied")
+        engine.update { $0.themeID = "halloween" }
+        XCTAssertTrue(engine.applyAllNow())
+        engine.update { $0.paused = true }
+        XCTAssertFalse(engine.applyAllNow(), "paused: nothing is applied")
+
+        engine.update { $0.paused = false }
+        let done = expectation(description: "scan finished")
+        engine.applyAll { finished in
+            XCTAssertTrue(finished)
+            done.fulfill()
+        }
+        wait(for: [done], timeout: 30)
+    }
+
+    func testRestartFinderSettingDefaultsOnAndIsSaved() throws {
+        let url = root.appendingPathComponent("settings.json")
+        try Data(#"{"themeID": "halloween"}"#.utf8).write(to: url)
+        XCTAssertTrue(Preferences.load(from: url).restartFinderAfterThemeChange, "older settings files turn it on")
+
+        var settings = Preferences()
+        XCTAssertTrue(settings.restartFinderAfterThemeChange)
+        settings.restartFinderAfterThemeChange = false
+        settings.save(to: url)
+        XCTAssertFalse(Preferences.load(from: url).restartFinderAfterThemeChange)
+    }
+
     func testApplyThenRestoreLeavesNoTrace() throws {
         let engine = makeEngine()
         engine.update { $0.themeID = "scifi-hud" }

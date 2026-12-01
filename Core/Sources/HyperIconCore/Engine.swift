@@ -173,12 +173,20 @@ public final class Engine {
         queue.async { self.applyAllNow() }
     }
 
-    /// Synchronous variant of `applyAll()`, used by the command line and tests.
-    public func applyAllNow() {
+    /// Like `applyAll()`, then calls `completion` on the engine's queue with whether the scan finished. It is false
+    /// when nothing is themed (paused or no theme) or when a newer settings change stopped the scan.
+    public func applyAll(then completion: @escaping (Bool) -> Void) {
+        queue.async { completion(self.applyAllNow()) }
+    }
+
+    /// Synchronous variant of `applyAll()`, used by the command line and tests. Returns whether the scan finished
+    /// (see `applyAll(then:)`).
+    @discardableResult
+    public func applyAllNow() -> Bool {
         guard let context = makeContext() else {
             // Paused or no theme: nothing is themed, but unplugged disks waiting to be restored still are.
             syncDisks(context: nil, includeBootDisk: false)
-            return
+            return false
         }
         let started = context.generation
         setStatus { $0.activity = .scanning }
@@ -192,7 +200,8 @@ public final class Engine {
             return self.currentGeneration == started
         }
         applyFixedPlaces(context: context, seen: &seen)
-        if currentGeneration == started {
+        let finished = currentGeneration == started
+        if finished {
             // Folders that were deleted or moved no longer need an entry; folders that fell out of scope get their icon back.
             // Disks are handled by `syncDisks`, because an unplugged disk is not gone.
             for entry in journal.all where entry.volumeUUID == nil && entry.place != .bootDisk && !seen.contains(entry.path) {
@@ -204,6 +213,7 @@ public final class Engine {
             $0.activity = .idle
             $0.lastScan = Date()
         }
+        return finished
     }
 
     /// Themes disks that were just connected and restores ones that were waiting to be. Call when a disk is mounted.
