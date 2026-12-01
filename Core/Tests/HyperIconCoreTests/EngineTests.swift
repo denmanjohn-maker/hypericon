@@ -339,6 +339,8 @@ final class EngineTests: TempDirTestCase {
         try FileManager.default.createDirectory(at: custom.appendingPathComponent("places"), withIntermediateDirectories: true)
         try FileManager.default.copyItem(at: Self.bundledThemes.appendingPathComponent("harvest/places/home.png"),
                                          to: custom.appendingPathComponent("places/home.png"))
+        try FileManager.default.copyItem(at: Self.bundledThemes.appendingPathComponent("harvest/folder.png"),
+                                         to: custom.appendingPathComponent("folder.png"))
         try Data(#"{"id": "noflair", "name": "No Flair"}"#.utf8).write(to: custom.appendingPathComponent("theme.json"))
         let theme = try XCTUnwrap(ThemeStore(directories: [custom.deletingLastPathComponent()]).load().first { $0.id == "noflair" })
         XCTAssertTrue(theme.placeIconURL(for: .home, flair: true)?.path.hasSuffix("/noflair/places/home.png") == true)
