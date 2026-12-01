@@ -34,7 +34,7 @@ Put the folder in `~/Library/Application Support/HyperIcon/Themes/` (Settings �
 ## Icons
 
 - PNG with transparency, square, 512×512 (the same canvas as the folder it is drawn on).
-- Draw **only the artwork**, with everything else transparent. HyperIcon's folder fills roughly x 40–472, y 118–436; its front face, where artwork belongs, is roughly x 40–472, y 178–436. The bundled themes keep their object within about x 130–382, y 190–420.
+- Draw **only the artwork**, with everything else transparent. HyperIcon's folder fills roughly x 40–472, y 118–436; its front face, where artwork belongs, is roughly x 40–472, y 178–436. The bundled themes fill most of the face: their object spans about x 80–430, y 140–465, so the symbol stays legible at small Finder sizes. Keep the symbol large: it is what tells one folder type from another.
 - Keep the outer 40 px empty. `tools/check_themes.py` rejects artwork that reaches the edge, because that usually means a background or a folder was drawn in.
 - Do not pick a folder colour; the user's tag colour is drawn underneath. Make sure the artwork reads on all seven colours (blue, gray, green, purple, yellow, red, orange). A drop shadow or outline on the object helps.
 - Only `folder.png` is required. Any type you leave out falls back to it.
