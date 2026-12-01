@@ -52,6 +52,9 @@ public struct Preferences: Codable, Equatable, Sendable {
     public var declinedBootDiskChange: String?
     /// Which version of the theme's artwork to use. `.system` follows macOS light and dark mode.
     public var appearance: AppearancePreference = .system
+    /// Pickleball flair: the home folder and disks get a heart-shaped pickleball, a court, crossed paddles and a
+    /// flaming ball, drawn in the current theme's style.
+    public var pickleballFlair = false
 
     public init() {}
 
@@ -71,6 +74,7 @@ public struct Preferences: Codable, Equatable, Sendable {
         themeBootDisk = try c.decodeIfPresent(Bool.self, forKey: .themeBootDisk) ?? false
         declinedBootDiskChange = try c.decodeIfPresent(String.self, forKey: .declinedBootDiskChange)
         appearance = (try? c.decodeIfPresent(AppearancePreference.self, forKey: .appearance)) ?? .system
+        pickleballFlair = try c.decodeIfPresent(Bool.self, forKey: .pickleballFlair) ?? false
     }
 
     public static func load(from url: URL) -> Preferences {

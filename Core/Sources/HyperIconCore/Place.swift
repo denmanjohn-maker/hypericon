@@ -18,4 +18,7 @@ public enum Place: String, Codable, CaseIterable, Sendable {
 
     /// Favorites are themed by the "Theme favorite folders" setting; Home and disks have their own settings.
     public var isFavorite: Bool { !isDisk && self != .home }
+
+    /// Places that can carry Pickleball flair: the home folder and disks. Favorites keep the theme's own artwork.
+    public var hasFlair: Bool { isDisk || self == .home }
 }

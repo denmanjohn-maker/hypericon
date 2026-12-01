@@ -51,5 +51,11 @@
     "boot-disk",
     "external-disk",
     "network-disk"
+  ],
+  "flair": [
+    "home",
+    "boot-disk",
+    "external-disk",
+    "network-disk"
   ]
 }

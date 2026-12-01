@@ -143,6 +143,11 @@ section { padding: 84px 0 0; }
 .rule code { font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace; font-size: .83rem; color: var(--text); }
 .rule small { display: block; color: var(--muted); font-size: .82rem; }
 
+.flair { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; margin-top: 30px; }
+.flair figure { margin: 0; background: #30333d; border: 1px solid rgba(255,255,255,.1); border-radius: 12px; padding: 12px 12px 10px; }
+.flair .row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.flair .row i { display: block; aspect-ratio: 1; background-repeat: no-repeat; background-size: 400% 100%; }
+.flair figcaption { margin-top: 8px; font-size: 13px; color: #dfe1ea; text-align: center; }
 .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; margin-top: 30px; }
 .theme { all: unset; cursor: pointer; display: block; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line); background: var(--panel); transition: transform .15s, border-color .2s; }
 .theme:hover { transform: translateY(-2px); }
@@ -263,6 +268,13 @@ footer a { color: var(--muted); } footer a:hover { color: var(--text); }
     <h2>Fourteen themes, light and dark. One click each.</h2>
     <p class="sub">Each theme adds its own artwork to the folder (a carved pumpkin, a cassette tape, an arcade screen, a pickleball paddle) while the symbol tells you what is inside. Every theme covers all 27 folder types plus your disks, Home and favorites, and has a dark version that follows your Mac’s appearance. Select one to try it on this page.</p>
     <div class="gallery" id="gallery"></div>
+  </section>
+
+  <section id="flair">
+    <p class="kicker">Pickleball flair</p>
+    <h2>A heart, paddles, a court and a ball on fire. In every theme.</h2>
+    <p class="sub">Turn on Pickleball flair in Settings and your home folder, Macintosh HD, external drives and network shares get pickleball artwork drawn in the theme you use: a heart-shaped ball for Home, a court for Macintosh HD, crossed paddles for your drives and a flaming ball for network shares. Favorites keep the theme’s own artwork. It is off until you turn it on.</p>
+    <div class="flair" id="flair-gallery"></div>
   </section>
 
   <section id="screens">
@@ -401,6 +413,21 @@ bash restore-icons.sh</pre>
     d.appendChild(icon(r[0])); t.appendChild(el('code', '', r[1])); t.appendChild(el('small', '', r[2])); d.appendChild(t); rules.appendChild(d);
   });
 
+  // Pickleball flair: Home and the disks, drawn in each theme's style.
+  var flairLabels = { 'home': 'Home folder', 'boot-disk': 'Macintosh HD', 'external-disk': 'External drives', 'network-disk': 'Network shares' };
+  function paintFlair(n) { n.style.backgroundImage = 'url("assets/sprites/' + n.dataset.flair + '-flair' + suffix() + '.png")'; }
+  var flairGallery = document.getElementById('flair-gallery');
+  data.themes.filter(function (t) { return t.flair; }).forEach(function (t) {
+    var f = el('figure'), row = el('div', 'row');
+    data.flair.forEach(function (place, i) {
+      var n = el('i'); n.dataset.flair = t.id; n.title = flairLabels[place] || place;
+      n.setAttribute('role', 'img'); n.setAttribute('aria-label', t.name + ' flair for ' + (flairLabels[place] || place));
+      n.style.backgroundPosition = i / (data.flair.length - 1) * 100 + '% 0';
+      paintFlair(n); row.appendChild(n);
+    });
+    f.appendChild(row); f.appendChild(el('figcaption', '', t.name)); flairGallery.appendChild(f);
+  });
+
   var picker = document.getElementById('picker'), gallery = document.getElementById('gallery'), buttons = [];
   var cards = null;
   data.themes.forEach(function (t) {
@@ -423,6 +450,7 @@ bash restore-icons.sh</pre>
     dark = isDark;
     document.querySelectorAll('[data-cat]').forEach(function (n) { paint(n, n.dataset.cat, n.dataset.theme || null, n.dataset.colour || null); });
     document.querySelectorAll('[data-place]').forEach(paintPlace);
+    document.querySelectorAll('[data-flair]').forEach(paintFlair);
     if (current) document.documentElement.style.setProperty('--sprite', sprite(current));
     document.querySelector('.scene').classList.toggle('dark', dark);
     modeButtons.forEach(function (b) { b.setAttribute('aria-pressed', (b.dataset.mode === 'dark') === dark ? 'true' : 'false'); });
