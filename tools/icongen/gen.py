@@ -466,19 +466,23 @@ def contact_sheet(theme, cats, cols, cell, path, colours=None, dark=False):
 
 
 APP_ICON = (
+    # A bold Finder-blue folder on a dark tile, with the sparkle that says "chosen for you".
     '<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><defs>'
-    '<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6a3df0"/>'
-    '<stop offset=".55" stop-color="#e0409a"/><stop offset="1" stop-color="#ff9a3c"/></linearGradient>'
-    '<linearGradient id="ff" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#e9e4ff"/></linearGradient>'
+    '<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#262a52"/><stop offset="1" stop-color="#0f1124"/></linearGradient>'
+    '<linearGradient id="ff" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#74bdff"/><stop offset="1" stop-color="#3a8ef0"/></linearGradient>'
     '<filter id="s" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="14" stdDeviation="18" flood-opacity=".3"/></filter>'
+    '<filter id="f" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#000" flood-opacity=".35"/></filter>'
     '</defs><rect x="100" y="100" width="824" height="824" rx="186" fill="url(#bg)" filter="url(#s)"/>'
-    '<g transform="translate(152 172) scale(1.406)" filter="url(#s)">'
-    f'<path d="{SHAPES["round"][0]}" fill="#d9ceff"/><path d="{SHAPES["round"][1]}" fill="url(#ff)"/>'
-    '<g transform="translate(256 308)" fill="#7a3df0">'
-    '<path d="M0-78C8-26 26-8 78 0C26 8 8 26 0 78C-8 26-26 8-78 0C-26-8-8-26 0-78Z"/>'
-    '<path fill="#e0409a" d="M92-70C96-48 104-40 126-36C104-32 96-24 92-2C88-24 80-32 58-36C80-40 88-48 92-70Z"/>'
-    '<path fill="#ff9a3c" d="M-96 30C-93 46-88 51-72 54C-88 57-93 62-96 78C-99 62-104 57-120 54C-104 51-99 46-96 30Z"/>'
-    '</g></g></svg>'
+    '<g filter="url(#f)">'
+    '<path d="M214 352Q214 300 266 300H418Q446 300 464 320L496 356H758Q810 356 810 408V700H214Z" fill="#2a74d6"/>'
+    '<rect x="194" y="404" width="636" height="380" rx="52" fill="url(#ff)"/>'
+    '<rect x="246" y="410" width="532" height="8" rx="4" fill="#fff" opacity=".35"/>'
+    '</g>'
+    '<g transform="translate(512 594)">'
+    '<path fill="#fff" d="M0-132C12-46 46-12 132 0C46 12 12 46 0 132C-12 46-46 12-132 0C-46-12-12-46 0-132Z"/>'
+    '<path fill="#ffb347" d="M150-118C155-90 166-79 194-74C166-69 155-58 150-30C145-58 134-69 106-74C134-79 145-90 150-118Z"/>'
+    '<path fill="#ff5fa8" d="M-150 46C-146 66-139 73-119 77C-139 81-146 88-150 108C-154 88-161 81-181 77C-161 73-154 66-150 46Z"/>'
+    '</g></svg>'
 )
 
 
