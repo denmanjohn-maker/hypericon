@@ -5,7 +5,7 @@ A macOS menu bar utility that gives every folder an icon based on its contents,<
 
 <p align="center">
 <a href="https://github.com/denmanjohn-maker/hypericon/releases/latest/download/HyperIcon.dmg"><b>Download for macOS</b></a> ·
-<a href="https://denmanjohn-maker.github.io/hypericon/">Website</a> ·
+<a href="https://hypericon.pages.jdtechprojects.net/">Website</a> ·
 <a href="docs/THEMES.md">Make a theme</a> ·
 <a href="docs/RELEASING.md">Releasing</a>
 </p>
