@@ -43,6 +43,7 @@ BASE = dict(
     shadow="oshadow",  # filter under the whole object: oshadow, hard, hardsoft or None
     hole_glow=False,   # the ball's holes are lit from inside (a carved pumpkin)
     snow=False, grain=False, gloss=False,
+    stripes=None,      # a colour: diagonal hazard stripes across the paddle faces
     lights=False,      # floodlight glows (Pickleball at night)
 )
 
@@ -112,6 +113,22 @@ STYLES = {
         net="#2a3a5a", mesh="#9ab8dc", post="#7a8aa8", tape="#ffffff",
         face="#5fb4ff", face2="#1f6fd1", edge="#0b3f8f", grip="#2a3a5a", tapec="#cfe2f6",
         flame=("#ff5a1f", "#ffa21f", "#fffffe"), gloss=True),
+    "skull-and-stripes": dict(
+        ball="#f6f6f2", hole="#7a7a80", court="#8a8a90", court2="#5c5c62", kitchen="#b4b4b8", line="#ffffff",
+        net="#141416", mesh="#4a4a50", post="#26262b", tape="#f6f5f0",
+        face="#f3f2ee", face2="#b4b2ac", edge="#121214", grip="#1d1d21", tapec="#9a9aa0",
+        flame=("#55555c", "#b4b4ba", "#ffffff"), stripes="#26262b"),
+}
+
+# Themes that draw their own dark version (`native_dark` in places.py) and are not Pickleball list their night
+# style here, applied over the light one.
+STYLES_DARK = {
+    "skull-and-stripes": dict(
+        ball="#ececea", hole="#55555c", court="#26262a", court2="#141417", kitchen="#34343a", line="#f0f0f0",
+        net="#050506", mesh="#5a5a62", post="#3a3a40", tape="#f0f0f0",
+        face="#45454c", face2="#121215", edge="#050506", grip="#0c0c0e", tapec="#5a5a62",
+        flame=("#8a8a92", "#dcdce0", "#ffffff"), stripes="#9a9aa2", rim="#f4f4f4", rim_glow=True, line_glow=True,
+        stroke_w=4),
 }
 
 
@@ -125,6 +142,8 @@ def style(theme_id, dark=False):
         s.update(flame=("#ff5a1f", "#ffa21f", "#fff4a8"), lights=dark, line_glow=dark)
     else:
         s.update(STYLES[theme_id])
+        if dark:
+            s.update(STYLES_DARK.get(theme_id, {}))
     return s
 
 
@@ -265,6 +284,12 @@ def _paddle(s, angle, cx=256, cy=318):
     body = (f'<path d="{face}" fill="url(#pface)"/>'
             f'<path d="{face}" fill="none" stroke="{s["edge"]}" stroke-width="10" stroke-linejoin="round"/>'
             '<path d="M212 214C232 150 262 90 304 56" fill="none" stroke="white" stroke-opacity=".28" stroke-width="10" stroke-linecap="round"/>')
+    if s["stripes"]:
+        uid = f"pst{angle:+d}".replace("+", "p").replace("-", "m")
+        bands = "".join(f'<rect x="{80 + i * 36}" y="-200" width="18" height="700" fill="{s["stripes"]}"/>' for i in range(14))
+        body += (f'<clipPath id="{uid}"><path d="{face}"/></clipPath>'
+                 f'<g clip-path="url(#{uid})"><g transform="rotate(35 256 146)">{bands}</g></g>'
+                 f'<path d="{face}" fill="none" stroke="{s["edge"]}" stroke-width="10" stroke-linejoin="round"/>')
     if s["grain"]:
         body += "".join(f'<path d="M{200 + k * 22} 52C{214 + k * 22} 120 {196 + k * 22} 180 {210 + k * 22} 240" fill="none" '
                         f'stroke="{s["face2"]}" stroke-opacity=".45" stroke-width="3"/>' for k in range(5))
@@ -359,6 +384,6 @@ MOTIFS = {"home": heart_ball, "boot-disk": court, "external-disk": paddles, "net
 
 
 def build(theme_id, place, dark=False):
-    """The flair SVG for one hero place. Only Pickleball draws a native dark version; gen.py applies the night
-    palette for the others."""
-    return MOTIFS[place](style(theme_id, dark and theme_id == "pickleball"))
+    """The flair SVG for one hero place. Themes with `native_dark` (Pickleball, Skull & Stripes) draw their own
+    dark version; gen.py applies the night palette for the others."""
+    return MOTIFS[place](style(theme_id, dark and getattr(places.THEME_PLACES[theme_id], "native_dark", False)))

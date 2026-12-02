@@ -17,7 +17,7 @@ A macOS menu bar utility that gives every folder an icon based on its contents,<
 ## What it does
 
 - **Content-aware icons.** A folder with a `.git` directory gets a Git icon, a Node project gets a Node icon, a folder that is mostly PDFs gets a PDF icon. You never assign icons by hand.
-- **One-click themes.** Fourteen themes ship with the app, each covering all 27 folder types. A theme adds artwork to the folder (a carved pumpkin, a gift tag, a cassette tape) whose symbol shows what is inside.
+- **One-click themes.** Fifteen themes ship with the app, each covering all 27 folder types. A theme adds artwork to the folder (a carved pumpkin, a gift tag, a cassette tape) whose symbol shows what is inside.
 - **Disks, Home and favorites too.** Each theme draws its own artwork for your disks, your home folder and the Finder favorites: Halloween turns Macintosh HD into a bubbling cauldron and a USB stick into a coffin, while Winter Holiday gives you a snow globe and a wrapped present.
 - **Pickleball flair.** Turn it on and Home, your drives and network shares get a heart-shaped pickleball, crossed paddles, a court and a flaming ball, drawn in the style of whichever theme you use: a candle-lit pumpkin ball with green witch-fire in Halloween, neon outlines in Neon Arcade, glossy gel in Aqua Gloss.
 - **Light and dark.** Every theme has a light and a dark version. HyperIcon follows your Mac's light or dark mode and redraws your icons when it changes, or you can pin either one in **Settings → Appearance**.
@@ -46,8 +46,9 @@ Requires macOS 14 or later. Runs on Apple silicon and Intel.
 | Nineties Desktop | A little window with a title bar and a hard shadow |
 | Aqua Gloss | A glossy pinstriped gel badge |
 | Pickleball | A paddle with the symbol on its face and a perforated ball |
+| Skull & Stripes | A hazard-striped paddle crossed with one carrying the symbol, and a flaming ball, all in black and white |
 
-In dark mode each theme switches to a night palette: darker folders, deeper colours, and lights that still glow (candle-lit pumpkins, neon, CRT screens). Pickleball moves to a floodlit night court.
+In dark mode each theme switches to a night palette: darker folders, deeper colours, and lights that still glow (candle-lit pumpkins, neon, CRT screens). Pickleball moves to a floodlit night court. Skull & Stripes goes from silver and bone to black paddles in deep space with white-hot flames.
 
 | | |
 | --- | --- |

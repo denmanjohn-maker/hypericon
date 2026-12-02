@@ -369,6 +369,21 @@ def pickleball(cat, dark=False):
                defs=defs, top=top, scale=1.2)
 
 
+def skulls(cat, dark=False):
+    """A hazard-striped paddle crossed behind a plain one that carries the symbol (a skull and crossbones on the
+    plain folder), with a flaming ball at their feet. Greyscale: silver and bone by day, black paddles with
+    white-hot flames and stars by night."""
+    S = places.SkullStripes
+    p = S.pal(dark)
+    kind = "skull" if cat == "folder" else "plain"
+    paddles = places.ss_paddle(p, 288, 300, 20, 1, "stripes", "b") + places.ss_paddle(p, 228, 296, -14, 1, kind, "f")
+    d, comet = S.ball(p, 344, 384, 36, 135, "cf", rot=14, length=.85)
+    top = comet + S.sparkles(p, ((150, 180, 12), (380, 200, 9)))
+    glyph = p["glyph"]
+    return art(cat, paddles, glyph=glyph, gfilter="softglow" if dark else None, gcenter=(222, 272), gsize=92,
+               defs=S.defs(p) + d, top=top, scale=1.2)
+
+
 # `night` is the theme's dark-appearance palette (see night.py). Themes with `native_dark` draw their dark
 # version themselves instead.
 THEMES = [
@@ -415,6 +430,8 @@ THEMES = [
          night=Night(dim=.7, mix=.05, invert=True, keep={"#5fd0ff", "#fffffe"}, map={"#1f6fd1": "#7cc0ff"})),
     dict(id="pickleball", name="Pickleball", group="Sports", build=pickleball, native_dark=True,
          description="Paddles and perforated balls; a floodlit night court in dark mode."),
+    dict(id="skull-and-stripes", name="Skull & Stripes", group="Sports", build=skulls, native_dark=True,
+         description="Skull and hazard-striped paddles with flaming balls; deep space at night."),
 ]
 
 
