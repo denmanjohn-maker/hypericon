@@ -1265,6 +1265,189 @@ class Pickleball:
                      defs=cls.defs(p) + cls.FLOOD)
 
 
+# ================================================================ Skull & Stripes
+# Shared pieces: a skull and crossbones, an upright paddle (plain, striped or with a skull) and a flame tail
+# for a comet ball. gen.py and flair.py draw with them too.
+
+_BONE = ('<rect x="-78" y="-7" width="156" height="14" rx="7"/>'
+         '<circle cx="-80" cy="-8" r="10"/><circle cx="-80" cy="8" r="10"/>'
+         '<circle cx="80" cy="-8" r="10"/><circle cx="80" cy="8" r="10"/>')
+_SKULL = ("M-40 -10C-40 -36 -22 -52 0 -52C22 -52 40 -36 40 -10C40 6 33 15 26 19V36Q26 44 18 44H-18"
+          "Q-26 44 -26 36V19C-33 15 -40 6 -40 -10Z")
+
+
+def jolly(cx, cy, scale, fill, eye, edge=None, bones=True):
+    """A skull over crossed bones, about 200 units wide at scale 1, centred on the skull."""
+    st = f' stroke="{edge}" stroke-width="{3 / scale:.1f}" stroke-linejoin="round"' if edge else ""
+    out = ""
+    if bones:
+        out += (f'<g fill="{fill}"{st} transform="translate(0 26)">'
+                f'<g transform="rotate(32)">{_BONE}</g><g transform="rotate(-32)">{_BONE}</g></g>')
+    out += (f'<path d="{_SKULL}" fill="{fill}"{st}/>'
+            f'<g fill="{eye}"><ellipse cx="-15" cy="-8" rx="11" ry="12"/><ellipse cx="15" cy="-8" rx="11" ry="12"/>'
+            '<path d="M0 6-6 19H6Z"/></g>'
+            f'<path d="M-13 30V44M-4 30V44M5 30V44M14 30V44" stroke="{eye}" stroke-width="3.5"/>')
+    return f'<g transform="translate({cx} {cy}) scale({scale})">{out}</g>'
+
+
+PADDLE_FACE = "M-70 -60Q-70 -110 -20 -110H20Q70 -110 70 -60V20Q70 60 30 60H-30Q-70 60 -70 20Z"
+
+
+def ss_paddle(p, x, y, angle, scale=1, kind="plain", uid="a"):
+    """An upright paddle about its pivot (x, y): face from y -110 to 60, grip to 125. `kind` is plain,
+    stripes (hazard stripes) or skull (a skull and crossbones on the face)."""
+    face = f'<path d="{PADDLE_FACE}" fill="url(#ssface)"/>'
+    if kind == "stripes":
+        bands = "".join(f'<rect x="{-220 + i * 40}" y="-240" width="20" height="480" fill="{p["stripe"]}"/>' for i in range(12))
+        face += (f'<clipPath id="ssc{uid}"><path d="{PADDLE_FACE}"/></clipPath>'
+                 f'<g clip-path="url(#ssc{uid})"><g transform="rotate(35)">{bands}</g></g>')
+    elif kind == "skull":
+        face = f'<path d="{PADDLE_FACE}" fill="url(#ssdark)"/>' + jolly(0, -30, .58, p["bone"], p["eye"], p["eye"])
+    body = (face
+            + '<path d="M-46 -20C-40 -60 -20 -90 20 -98" fill="none" stroke="white" stroke-opacity=".22" stroke-width="8" stroke-linecap="round"/>'
+            f'<path d="{PADDLE_FACE}" fill="none" stroke="{p["edge"]}" stroke-width="9" stroke-linejoin="round"/>'
+            f'<path d="M-20 58H20L16 72H-16Z" fill="{p["edge"]}"/>'
+            f'<rect x="-16" y="68" width="32" height="58" rx="9" fill="{p["grip"]}"/>'
+            + "".join(f'<path d="M-16 {yy}l32 -10" stroke="{p["tapec"]}" stroke-width="3" opacity=".7"/>' for yy in (86, 100, 114)))
+    if p.get("rim"):
+        body += (f'<g filter="url(#softglow)" fill="none" stroke="{p["rim"]}" stroke-width="3">'
+                 f'<path d="{PADDLE_FACE}"/><rect x="-16" y="68" width="32" height="58" rx="9"/></g>')
+    return f'<g transform="translate({x} {y}) rotate({angle}) scale({scale})">{body}</g>'
+
+
+def tongue(r, k):
+    """A flame tail in a ball's frame: the ball is at the origin and the tail runs along -x, 3.1 r long."""
+    return (f'M{18 * k:.1f} {-r * 1.02 * k:.1f}'
+            f'C{-r * .9 * k:.1f} {-r * 1.3 * k:.1f} {-r * 1.9 * k:.1f} {-r * .95 * k:.1f} {-r * 3.1 * k:.1f} {-r * .5 * k:.1f}'
+            f'C{-r * 2.4 * k:.1f} {-r * .3 * k:.1f} {-r * 2.2 * k:.1f} {-r * .05 * k:.1f} {-r * 2.9 * k:.1f} {r * .32 * k:.1f}'
+            f'C{-r * 2.2 * k:.1f} {r * .35 * k:.1f} {-r * 1.9 * k:.1f} {r * .6 * k:.1f} {-r * 2.5 * k:.1f} {r * .95 * k:.1f}'
+            f'C{-r * 1.4 * k:.1f} {r * 1.25 * k:.1f} {-r * .5 * k:.1f} {r * 1.2 * k:.1f} {18 * k:.1f} {r * 1.02 * k:.1f}Z')
+
+
+def comet_flames(cx, cy, r, angle, cols, uid="f", length=1.0, glowing=False):
+    """Three layers of flame trailing a ball at (cx, cy). `angle` rotates the tail, which points along -x at 0.
+    Returns (defs, svg)."""
+    defs = "".join(f'<linearGradient id="{uid}{i}" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="{c}"/>'
+                   f'<stop offset=".6" stop-color="{c}" stop-opacity=".95"/><stop offset="1" stop-color="{c}" stop-opacity="0"/></linearGradient>'
+                   for i, c in enumerate(cols))
+    g = "".join(f'<path d="{tongue(r, k * length)}" fill="url(#{uid}{i})"/>' for i, k in enumerate((1, .78, .55)))
+    svg = f'<g transform="translate({cx} {cy}) rotate({angle})">{g}</g>'
+    if glowing:
+        svg = f'<g filter="url(#glow)">{svg}</g>'
+    return defs, svg
+
+
+class SkullStripes:
+    """Skull-and-crossbones and hazard-striped paddles, flaming balls and stars, all in greyscale. Drawn natively
+    in both appearances: silver and bone by day; black paddles with white-hot flames in deep space by night."""
+    native_dark = True
+    balls = ["#f4f4f0", "#dcdcd8", "#c4c4c0", "#ececea", "#d0d0cc", "#e4e4e0", "#bcbcb8"]
+
+    @staticmethod
+    def pal(dark):
+        if dark:
+            return dict(face="#45454c", face2="#121215", dk="#1c1c20", dk2="#060607", stripe="#9a9aa2", edge="#050506",
+                        grip="#0c0c0e", tapec="#5a5a62", bone="#f2f2ee", eye="#050506", glyph="#ffffff", ball="#ececea",
+                        hole="#55555c", flame=("#8a8a92", "#dcdce0", "#ffffff"), star="#ffffff", space="#0b0b0e",
+                        space2="#1e1e24", ring="#dcdce0", wall="#2c2c31", wall2="#1c1c20", roof="#1a1a1d", roof2="#8a8a92",
+                        window="#f4f4f0", door="#0c0c0e", rim="#f4f4f4", dark=True)
+        return dict(face="#f3f2ee", face2="#b4b2ac", dk="#3c3c42", dk2="#16161a", stripe="#26262b", edge="#121214",
+                    grip="#1d1d21", tapec="#9a9aa0", bone="#f6f5f0", eye="#121214", glyph="#121214", ball="#f6f6f2",
+                    hole="#7a7a80", flame=("#55555c", "#b4b4ba", "#ffffff"), star="#2a2a2f", space="#1a1a1f",
+                    space2="#3a3a42", ring="#c9c9cf", wall="#e6e4de", wall2="#c4c2bb", roof="#26262b", roof2="#f0efea",
+                    window="#2a2a2f", door="#26262b", rim=None, dark=False)
+
+    @staticmethod
+    def defs(p):
+        return (Pickleball.defs(Pickleball.pal(False))  # the ball shine, pbs
+                + lin("ssface", [(0, p["face"]), (1, p["face2"])], x2=.6, y2=1)
+                + lin("ssdark", [(0, p["dk"]), (1, p["dk2"])], x2=.6, y2=1))
+
+    @staticmethod
+    def sparkles(p, spots):
+        out = "".join(sparkle(x, y, s, p["star"]) for x, y, s in spots)
+        return f'<g filter="url(#softglow)">{out}</g>' if p["dark"] else f'<g opacity=".75">{out}</g>'
+
+    @classmethod
+    def ball(cls, p, cx, cy, r, angle, uid, rot=0, length=1.0, fill=None, hole=None):
+        """A perforated ball with a flame tail. Returns (defs, svg)."""
+        d, fl = comet_flames(cx, cy, r, angle, p["flame"], uid=uid, length=length, glowing=p["dark"])
+        b = pball(cx, cy, r, fill or p["ball"], hole or p["hole"], rot=rot)
+        edge = f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke="{p["edge"]}" stroke-width="3" opacity=".6"/>'
+        return d, fl + f'<g filter="url(#gshadow)">{b}{edge}</g>'
+
+    @classmethod
+    def boot(cls, dark=False):
+        """The hero paddle: a big skull and crossbones, with a flaming ball streaking behind it."""
+        p = cls.pal(dark)
+        d, comet = cls.ball(p, 368, 136, 42, 140, "bf", rot=10)
+        paddle = ss_paddle(p, 236, 266, -12, 1.4, "skull", "b")
+        stars = cls.sparkles(p, ((396, 300, 18), (110, 126, 14), (420, 396, 10), (90, 330, 9)))
+        return scene(comet + paddle, top=stars, defs=cls.defs(p) + d)
+
+    @classmethod
+    def external(cls, dark=False):
+        """A striped paddle crossed with a skull paddle, and a flaming ball at their feet."""
+        p = cls.pal(dark)
+        d, comet = cls.ball(p, 146, 388, 44, -30, "ef", rot=20, length=.9)
+        paddles = ss_paddle(p, 296, 240, 24, 1.22, "stripes", "e1") + ss_paddle(p, 216, 240, -24, 1.22, "skull", "e2")
+        stars = cls.sparkles(p, ((420, 110, 16), (90, 100, 12), (430, 360, 10)))
+        return scene(paddles, top=comet + stars, defs=cls.defs(p) + d)
+
+    @classmethod
+    def network(cls, dark=False):
+        """A round window onto space, with a flaming ball crossing it."""
+        p = cls.pal(dark)
+        win = (f'<circle cx="256" cy="256" r="214" fill="url(#ssspace)"/>'
+               '<ellipse cx="300" cy="190" rx="170" ry="60" fill="#fff" opacity=".08" transform="rotate(-28 300 190)" filter="url(#bigglow)"/>'
+               '<ellipse cx="220" cy="330" rx="150" ry="40" fill="#fff" opacity=".06" transform="rotate(-28 220 330)" filter="url(#bigglow)"/>'
+               + stars(((120, 200), (170, 120), (330, 110), (390, 240), (140, 330), (300, 400), (410, 330), (250, 170), (200, 420)), "#ffffff", 2.5))
+        clip = '<clipPath id="ssw"><circle cx="256" cy="256" r="214"/></clipPath>'
+        d, comet = cls.ball(p, 196, 312, 62, 142, "nf", rot=6)
+        ring = f'<circle cx="256" cy="256" r="214" fill="none" stroke="{p["ring"]}" stroke-width="12"/>'
+        if dark:
+            ring = f'<g filter="url(#softglow)">{ring}</g>'
+        spark = cls.sparkles(dict(p, star="#ffffff", dark=True), ((360, 170, 16), (150, 160, 10)))
+        return scene(win, top=f'<g clip-path="url(#ssw)">{comet}{spark}</g>' + ring,
+                     defs=cls.defs(p) + d + clip + rad("ssspace", [(0, p["space2"]), (1, p["space"])], cx=.6, cy=.35, r=.8))
+
+    @classmethod
+    def home(cls, dark=False):
+        """A clubhouse with a hazard-striped roof, flying a skull-and-crossbones flag."""
+        p = cls.pal(dark)
+        roof = "M84 236 256 112 428 236Z"
+        bands = "".join(f'<rect x="{-300 + i * 44}" y="-300" width="22" height="700" fill="{p["roof2"]}"/>' for i in range(16))
+        house = (f'<rect x="120" y="226" width="272" height="206" fill="{p["wall"]}"/>'
+                 f'<rect x="120" y="404" width="272" height="28" fill="{p["wall2"]}"/>'
+                 f'<path d="{roof}" fill="{p["roof"]}"/><clipPath id="ssroof"><path d="{roof}"/></clipPath>'
+                 f'<g clip-path="url(#ssroof)"><g transform="rotate(35 256 180)">{bands}</g></g>'
+                 f'<path d="{roof}" fill="none" stroke="{p["edge"]}" stroke-width="7" stroke-linejoin="round"/>'
+                 f'<rect x="224" y="320" width="64" height="112" rx="6" fill="{p["door"]}"/><circle cx="276" cy="380" r="6" fill="{p["ball"]}"/>'
+                 + "".join(f'<rect x="{x}" y="270" width="58" height="54" rx="6" fill="{p["window"]}"/>' for x in (146, 308))
+                 + f'<path d="M175 270V324M146 297H204M337 270V324M308 297H366" stroke="{p["wall"]}" stroke-width="4"/>')
+        if dark:
+            house += ''.join(f'<rect x="{x}" y="270" width="58" height="54" rx="6" fill="#fff" opacity=".35" filter="url(#bigglow)"/>' for x in (146, 308))
+        flag = (f'<path d="M256 116V34" stroke="{p["edge"] if not dark else "#9a9aa2"}" stroke-width="6" stroke-linecap="round"/>'
+                '<path d="M259 36H372Q360 62 372 92H259Z" fill="#141416"/>'
+                + jolly(312, 62, .27, "#f6f5f0", "#141416"))
+        stars_ = cls.sparkles(p, ((420, 120, 16), (92, 140, 12)))
+        return scene(house + flag, top=stars_, defs=cls.defs(p))
+
+    @classmethod
+    def fav(cls, place, i, dark=False):
+        """A big flaming ball with the favorite's symbol on a dark disc."""
+        p = cls.pal(dark)
+        c = cls.balls[i]
+        hole = _shade(c, .45)
+        if dark:
+            c = _shade(c, .08)
+        d, comet = cls.ball(p, 302, 302, 136, 45, "ff", rot=i * 11, length=.62, fill=c, hole=hole)
+        ink = "#16161a" if not dark else "#050506"
+        return scene(comet, top=f'<circle cx="302" cy="308" r="82" fill="{ink}" opacity=".88"/>'
+                     + sym(place, 302, 308, 104, "#ffffff", "softglow" if dark else "gshadow"),
+                     defs=cls.defs(p) + d)
+
+
 def _shade(hex_colour, t):
     r, g, b = (int(hex_colour[k:k + 2], 16) for k in (1, 3, 5))
     return "#%02x%02x%02x" % tuple(round(v * (1 - t)) for v in (r, g, b))
@@ -1276,7 +1459,7 @@ THEME_PLACES = {
     "halloween": Halloween, "winter-holiday": Winter, "thanksgiving": Thanksgiving, "valentine": Valentine,
     "harvest": Harvest, "scifi-hud": SciFi, "synthwave-84": Synthwave, "neon-arcade": Neon,
     "green-phosphor": CRT, "8-bit-pixel": Pixel, "platinum-classic": Platinum, "nineties-desktop": Nineties,
-    "aqua-gloss": Aqua, "pickleball": Pickleball,
+    "aqua-gloss": Aqua, "pickleball": Pickleball, "skull-and-stripes": SkullStripes,
 }
 
 

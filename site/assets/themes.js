@@ -261,6 +261,13 @@ window.HYPERICON = {
    "group": "Sports",
    "description": "Paddles and perforated balls; a floodlit night court in dark mode.",
    "flair": true
+  },
+  {
+   "id": "skull-and-stripes",
+   "name": "Skull & Stripes",
+   "group": "Sports",
+   "description": "Skull and hazard-striped paddles with flaming balls; deep space at night.",
+   "flair": true
   }
  ]
 };
