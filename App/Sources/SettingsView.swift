@@ -53,6 +53,8 @@ struct SettingsView: View {
                     draggedOpacity = nil
                     model.setFolderOpacity(Int(value))
                 }
+                .accessibilityLabel("Folder behind artwork")
+                .accessibilityValue(opacity == 0 ? "Hidden" : "\(Int(opacity)) percent")
                 Text("Lower it to make the folder under each theme's artwork see-through. At 0% the folder, "
                      + "and its tag colour, are hidden and only the artwork shows.")
                     .font(.caption)
