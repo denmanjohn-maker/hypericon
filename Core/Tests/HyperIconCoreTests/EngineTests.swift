@@ -1,3 +1,4 @@
+import ImageIO
 import XCTest
 @testable import HyperIconCore
 
@@ -87,6 +88,63 @@ final class EngineTests: TempDirTestCase {
             done.fulfill()
         }
         wait(for: [done], timeout: 30)
+    }
+
+    /// Alpha (0–255) of the pixel at a fraction of the image's width and height, measured from the top left.
+    private func alpha(of url: URL, x fx: Double, y fy: Double) throws -> UInt8 {
+        let source = try XCTUnwrap(CGImageSourceCreateWithURL(url as CFURL, nil))
+        let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        let width = image.width, height = image.height
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        let context = try XCTUnwrap(CGContext(data: &pixels, width: width, height: height, bitsPerComponent: 8,
+                                              bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        let px = Int(fx * Double(width)), py = Int(fy * Double(height))
+        return pixels[(py * width + px) * 4 + 3]
+    }
+
+    func testFolderOpacityDefaultsToFullAndIsSaved() throws {
+        let url = root.appendingPathComponent("settings.json")
+        try Data(#"{"themeID": "halloween"}"#.utf8).write(to: url)
+        XCTAssertEqual(Preferences.load(from: url).folderOpacity, 100, "older settings files keep a solid folder")
+
+        var settings = Preferences()
+        settings.folderOpacity = 25
+        settings.save(to: url)
+        XCTAssertEqual(Preferences.load(from: url).folderOpacity, 25)
+    }
+
+    func testFolderOpacityRedrawsFoldersSeeThroughOrWithoutTheFolder() throws {
+        let engine = makeEngine()
+        engine.update { $0.themeID = "halloween" }
+        engine.applyAllNow()
+        let solid = iconPath(folder("Music/Album"))
+        XCTAssertTrue(solid.contains("/halloween/light/blue/music.png"), solid)
+        XCTAssertNil(engine.journal[folder("Music/Album").path]?.folderOpacity)
+        // A point on the folder's front face that the artwork does not cover.
+        XCTAssertEqual(try alpha(of: URL(fileURLWithPath: solid), x: 0.1, y: 0.6), 255)
+
+        engine.update { $0.folderOpacity = 50 }
+        engine.applyAllNow()
+        let half = iconPath(folder("Music/Album"))
+        XCTAssertTrue(half.contains("/halloween/light/blue/o50/music.png"), half)
+        XCTAssertEqual(engine.journal[folder("Music/Album").path]?.folderOpacity, 50)
+        let halfAlpha = try alpha(of: URL(fileURLWithPath: half), x: 0.1, y: 0.6)
+        XCTAssertTrue((120...135).contains(halfAlpha), "folder drawn at about half opacity, got \(halfAlpha)")
+        XCTAssertEqual(try alpha(of: URL(fileURLWithPath: half), x: 0.5, y: 0.5), 255, "the artwork stays solid")
+
+        engine.update { $0.folderOpacity = 0 }
+        engine.applyAllNow()
+        let hidden = iconPath(folder("Music/Album"))
+        XCTAssertTrue(hidden.contains("/halloween/light/blue/o0/music.png"), hidden)
+        XCTAssertEqual(try alpha(of: URL(fileURLWithPath: hidden), x: 0.1, y: 0.6), 0, "no folder is drawn")
+        XCTAssertEqual(try alpha(of: URL(fileURLWithPath: hidden), x: 0.5, y: 0.5), 255)
+
+        engine.update { $0.folderOpacity = 100 }
+        engine.applyAllNow()
+        XCTAssertEqual(iconPath(folder("Music/Album")), solid, "back to the solid folder")
+        XCTAssertNil(engine.journal[folder("Music/Album").path]?.folderOpacity)
     }
 
     func testRestartFinderSettingDefaultsOnAndIsSaved() throws {

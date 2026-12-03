@@ -57,6 +57,9 @@ public struct Preferences: Codable, Equatable, Sendable {
     public var pickleballFlair = false
     /// Restart Finder once a newly picked theme has been applied, so Finder stops showing the old, cached icons.
     public var restartFinderAfterThemeChange = true
+    /// How opaque the plain folder drawn under each theme's artwork is, in percent. 0 hides it and shows only
+    /// the artwork; 100 is a solid folder.
+    public var folderOpacity = 100
 
     public init() {}
 
@@ -78,6 +81,7 @@ public struct Preferences: Codable, Equatable, Sendable {
         appearance = (try? c.decodeIfPresent(AppearancePreference.self, forKey: .appearance)) ?? .system
         pickleballFlair = try c.decodeIfPresent(Bool.self, forKey: .pickleballFlair) ?? false
         restartFinderAfterThemeChange = try c.decodeIfPresent(Bool.self, forKey: .restartFinderAfterThemeChange) ?? true
+        folderOpacity = min(100, max(0, try c.decodeIfPresent(Int.self, forKey: .folderOpacity) ?? 100))
     }
 
     public static func load(from url: URL) -> Preferences {

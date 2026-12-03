@@ -113,6 +113,7 @@ The folder under the artwork is drawn in the colour of the folder's Finder tag. 
 
 - If a folder has several coloured tags, Finder decides which colour counts, and HyperIcon uses that one.
 - Turn off **Use each folder's tag colour** in Settings to make every folder blue.
+- Lower **Folder behind artwork** in Settings → Colour to make the folder see-through (25%, 50%, 75%), or set it to 0% to hide the folder and show only the theme's artwork.
 - The custom colour from macOS 26's **Customize Folder** is not read; only tag colours are. Finder ignores that colour anyway once a folder has a custom icon.
 - Restoring original icons leaves your tags exactly as they are.
 
