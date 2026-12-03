@@ -130,6 +130,13 @@ final class AppModel: ObservableObject {
     func setOverrideCustomIcons(_ value: Bool) { change { $0.overrideCustomIcons = value } }
     func setPreferGit(_ value: Bool) { change { $0.preferGit = value } }
     func setMatchTagColor(_ value: Bool) { change { $0.matchTagColor = value } }
+    /// Changes how solid the folder under the artwork is drawn. Finder caches icons, so it restarts afterwards.
+    func setFolderOpacity(_ value: Int) {
+        let clamped = min(100, max(0, value))
+        guard clamped != preferences.folderOpacity else { return }
+        finderRestartPending = true
+        change { $0.folderOpacity = clamped }
+    }
     func setRestartFinder(_ value: Bool) { change(rescan: false) { $0.restartFinderAfterThemeChange = value } }
     /// Changes one of the "Disks & favorites" settings and rescans.
     func setPlaceOption(_ option: WritableKeyPath<Preferences, Bool>, _ value: Bool) {

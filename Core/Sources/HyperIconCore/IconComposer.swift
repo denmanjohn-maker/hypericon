@@ -24,8 +24,9 @@ enum IconComposer {
         }
     }
 
-    /// Returns `destination` if it was written (or is already up to date), nil on failure.
-    static func compose(base: URL?, artwork: URL, to destination: URL) -> URL? {
+    /// Returns `destination` if it was written (or is already up to date), nil on failure. `folderOpacity` (0–100)
+    /// is how solid the folder under the artwork is drawn; at 0 only the artwork is drawn.
+    static func compose(base: URL?, artwork: URL, to destination: URL, folderOpacity: Int = 100) -> URL? {
         if isFresh(destination, sources: [artwork] + (base.map { [$0] } ?? [])) { return destination }
         guard let art = load(artwork) else { return nil }
         let folder = base.flatMap(load)
@@ -36,7 +37,12 @@ enum IconComposer {
                                       space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         let rect = CGRect(x: 0, y: 0, width: width, height: height)
         context.interpolationQuality = .high
-        if let folder { context.draw(folder, in: rect) }
+        if let folder, folderOpacity > 0 {
+            context.saveGState()
+            context.setAlpha(CGFloat(min(100, folderOpacity)) / 100)
+            context.draw(folder, in: rect)
+            context.restoreGState()
+        }
         context.draw(art, in: rect)
         guard let image = context.makeImage() else { return nil }
 

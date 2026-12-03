@@ -3,6 +3,8 @@ import SwiftUI
 
 struct SettingsView: View {
     @EnvironmentObject private var model: AppModel
+    /// The slider's position while it is dragged; the setting is only saved when the drag ends.
+    @State private var draggedOpacity: Double?
 
     private var version: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
@@ -37,8 +39,22 @@ struct SettingsView: View {
             Section("Colour") {
                 Toggle("Use each folder's tag colour", isOn: Binding(get: { model.preferences.matchTagColor },
                                                                      set: { model.setMatchTagColor($0) }))
+                    .disabled(model.preferences.folderOpacity == 0)
                 Text("To change a folder's colour, right-click it in Finder and choose a tag colour. "
                      + "Untagged folders are blue. Turn this off to make every folder blue.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                let opacity = draggedOpacity ?? Double(model.preferences.folderOpacity)
+                LabeledContent("Folder behind artwork") {
+                    Text(opacity == 0 ? "Hidden" : "\(Int(opacity))%").monospacedDigit()
+                }
+                Slider(value: Binding(get: { opacity }, set: { draggedOpacity = $0 }), in: 0...100, step: 25) { editing in
+                    guard !editing, let value = draggedOpacity else { return }
+                    draggedOpacity = nil
+                    model.setFolderOpacity(Int(value))
+                }
+                Text("Lower it to make the folder under each theme's artwork see-through. At 0% the folder, "
+                     + "and its tag colour, are hidden and only the artwork shows.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

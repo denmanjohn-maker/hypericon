@@ -274,7 +274,9 @@ public final class Engine {
         }
         let category = resolveCategory(for: folder, context: context)
         let color = context.settings.matchTagColor ? FolderColor.of(folder) : .blue
-        return set({ self.finishedIcon(for: category, color: color, theme: context.theme, appearance: context.appearance) }, on: .folder(folder),
+        let opacity = context.settings.folderOpacity
+        return set({ self.finishedIcon(for: category, color: color, theme: context.theme, appearance: context.appearance,
+                                       folderOpacity: opacity) }, on: .folder(folder),
                    category: category, place: nil, color: color, context: context)
     }
 
@@ -300,7 +302,8 @@ public final class Engine {
         if let existing, existing.themeID == context.theme.id, existing.category == category, existing.place == place,
            existing.color == color, existing.mountPath == mountPath, existing.pendingRestore != true,
            (existing.appearance ?? .light) == context.appearance, (existing.flair ?? false) == wantsFlair,
-           place != nil || existing.artworkRevision == Self.artworkRevision, hasIcon {
+           place != nil || existing.artworkRevision == Self.artworkRevision,
+           place != nil || (existing.folderOpacity ?? 100) == context.settings.folderOpacity, hasIcon {
             return false
         }
         if let uuid = target.volumeUUID {
@@ -323,6 +326,7 @@ public final class Engine {
         entry.appearance = context.appearance
         entry.artworkRevision = place == nil ? Self.artworkRevision : nil
         entry.flair = wantsFlair ? true : nil
+        entry.folderOpacity = place == nil && context.settings.folderOpacity != 100 ? context.settings.folderOpacity : nil
         entry.date = Date()
 
         if existing == nil, hasIcon, !Xattr.has(appliedAttribute, on: target.url) {
@@ -476,11 +480,15 @@ public final class Engine {
     }
 
     /// The finished icon: the theme's artwork drawn on a plain folder in `color`.
-    private func finishedIcon(for category: FolderCategory, color: FolderColor, theme: Theme, appearance: Appearance) -> URL? {
+    private func finishedIcon(for category: FolderCategory, color: FolderColor, theme: Theme, appearance: Appearance,
+                              folderOpacity: Int) -> URL? {
         guard let artwork = theme.iconURL(for: category, appearance: appearance) else { return nil }
+        // Full opacity keeps the original cache path, so existing caches stay valid.
+        let variant = folderOpacity >= 100 ? "" : "o\(folderOpacity)/"
         let destination = paths.cache.appendingPathComponent(
-            "\(theme.id)/\(appearance.rawValue)/\(color.rawValue)/\(artwork.lastPathComponent)")
-        return IconComposer.compose(base: theme.baseFolderURL(for: color, appearance: appearance), artwork: artwork, to: destination)
+            "\(theme.id)/\(appearance.rawValue)/\(color.rawValue)/\(variant)\(artwork.lastPathComponent)")
+        return IconComposer.compose(base: theme.baseFolderURL(for: color, appearance: appearance), artwork: artwork,
+                                    to: destination, folderOpacity: folderOpacity)
     }
 
     // MARK: restoring
