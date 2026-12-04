@@ -97,6 +97,23 @@ FILTERS = (
 )
 
 
+def sticker_filter(id_, outline, shadow="#000", opacity=.45, radius=6, glow=None):
+    """A die-cut sticker: the shape gets a thick `outline` border and a drop shadow so it lifts off what is
+    under it. `glow` adds a soft halo in that colour around the outline (for night versions)."""
+    halo = halo_node = ""
+    if glow:
+        halo = (f'<feGaussianBlur in="ring" stdDeviation="6" result="hb"/><feFlood flood-color="{glow}" flood-opacity=".55"/>'
+                '<feComposite in2="hb" operator="in" result="halo"/>')
+        halo_node = '<feMergeNode in="halo"/>'
+    return (f'<filter id="{id_}" x="-30%" y="-30%" width="160%" height="160%">'
+            f'<feMorphology in="SourceAlpha" operator="dilate" radius="{radius}" result="d"/>'
+            f'<feFlood flood-color="{outline}"/><feComposite in2="d" operator="in" result="ring"/>'
+            f'<feGaussianBlur in="d" stdDeviation="4" result="sb"/><feOffset in="sb" dy="5" result="so"/>'
+            f'<feFlood flood-color="{shadow}" flood-opacity="{opacity}"/><feComposite in2="so" operator="in" result="sh"/>'
+            f'{halo}<feMerge><feMergeNode in="sh"/>{halo_node}'
+            '<feMergeNode in="ring"/><feMergeNode in="SourceGraphic"/></feMerge></filter>')
+
+
 def compose(cat, *, shape="round", back, front, defs="", under="", over="", top="", glyph="#fff",
             gfilter="gshadow", ffilter="fshadow", gcenter=(256, 310), gsize=150, pre="", mid=""):
     """Assembles one icon. Layers, back to front: pre, folder back, under, folder front, over (clipped to the
@@ -376,12 +393,16 @@ def skulls(cat, dark=False):
     S = places.SkullStripes
     p = S.pal(dark)
     kind = "skull" if cat == "folder" else "plain"
-    paddles = places.ss_paddle(p, 288, 300, 20, 1, "stripes", "b") + places.ss_paddle(p, 228, 296, -14, 1, kind, "f")
+    paddles = places.ss_paddle(p, 288, 300, 20, 1, "stripes", "b") + places.ss_paddle(p, 228, 280, -14, 1.12, kind, "f")
     d, comet = S.ball(p, 344, 384, 36, 135, "cf", rot=14, length=.85)
     top = comet + S.sparkles(p, ((150, 180, 12), (380, 200, 9)))
-    glyph = p["glyph"]
-    return art(cat, paddles, glyph=glyph, gfilter="softglow" if dark else None, gcenter=(222, 272), gsize=92,
-               defs=S.defs(p) + d, top=top, scale=1.2)
+    # The content symbol is a die-cut sticker on the front paddle: big, outlined and lifted off the face.
+    if dark:
+        sticker = sticker_filter("sticker", p["eye"], "#000", .6, glow="#ffffff")
+    else:
+        sticker = sticker_filter("sticker", p["bone"], "#000", .45)
+    return art(cat, paddles, glyph=p["glyph"], gfilter="sticker", gcenter=(221, 252), gsize=124,
+               defs=S.defs(p) + d + sticker, top=top, scale=1.2)
 
 
 # `night` is the theme's dark-appearance palette (see night.py). Themes with `native_dark` draw their dark
