@@ -76,11 +76,15 @@ public struct SystemPlaces {
     public var applications: URL?
     public var volumes: VolumeListing?
     public var bootDisk: BootDiskIconSetting?
+    /// Tells which folders iCloud syncs. Without it, no folder counts as synced.
+    public var synced: SyncedFolderDetecting?
 
-    public init(applications: URL? = nil, volumes: VolumeListing? = nil, bootDisk: BootDiskIconSetting? = nil) {
+    public init(applications: URL? = nil, volumes: VolumeListing? = nil, bootDisk: BootDiskIconSetting? = nil,
+                synced: SyncedFolderDetecting? = nil) {
         self.applications = applications
         self.volumes = volumes
         self.bootDisk = bootDisk
+        self.synced = synced
     }
 
     /// Nothing outside the home folder.
@@ -89,6 +93,6 @@ public struct SystemPlaces {
     /// `/Applications`, mounted disks and the startup disk of this Mac.
     public static var live: SystemPlaces {
         SystemPlaces(applications: URL(fileURLWithPath: "/Applications", isDirectory: true),
-                     volumes: SystemVolumes(), bootDisk: BootVolumeIcon())
+                     volumes: SystemVolumes(), bootDisk: BootVolumeIcon(), synced: ICloudSyncedFolders())
     }
 }

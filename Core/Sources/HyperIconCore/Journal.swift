@@ -29,6 +29,8 @@ public struct JournalEntry: Codable, Equatable, Sendable {
     public var flair: Bool?
     /// How opaque the folder under the artwork was drawn, in percent. Missing means 100 (older journals).
     public var folderOpacity: Int?
+    /// True when the folder is synced by iCloud, so its icon reaches the user's other Macs. Missing means no.
+    public var synced: Bool?
     public var date: Date
 
     public init(path: String, category: FolderCategory, themeID: String, backup: String? = nil, gitExclude: Bool = false,

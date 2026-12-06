@@ -129,6 +129,15 @@ The folder under the artwork is drawn in the colour of the folder's Finder tag. 
 
 Finder stores a custom icon in a hidden file named `Icon` inside the folder. So that it never shows up in `git status`, HyperIcon adds it to that repository's local `.git/info/exclude` (never to a tracked `.gitignore`). The line is removed when you restore.
 
+### iCloud Desktop & Documents
+
+If iCloud syncs your Desktop and Documents, their folder icons sync to your other Macs too. HyperIcon handles this so the Macs don't overwrite each other:
+
+- **One Mac themes them.** The first Mac to theme iCloud folders leaves a marker on them that syncs with them. When HyperIcon runs on another Mac, it sees the marker and leaves those folders alone; they show the first Mac's icons. **Settings → iCloud Desktop & Documents** shows which Mac themes them, and **Take Over** moves the job to this Mac.
+- **One style.** A synced folder holds one icon for every Mac, so iCloud folders keep one style (Light by default) instead of switching with light and dark mode. Otherwise iCloud would upload every folder twice a day. Pick Light or Dark in the same section.
+- Turn off **Theme folders that iCloud syncs** to keep HyperIcon out of them on this Mac. Your other folders are still themed.
+- Restoring on a Mac that doesn't theme your iCloud folders leaves the icons from the Mac that does.
+
 ## Restoring your original icons
 
 Any one of these puts everything back:

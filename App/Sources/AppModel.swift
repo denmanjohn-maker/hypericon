@@ -40,8 +40,13 @@ final class AppModel: ObservableObject {
         launchAtLogin = SMAppService.mainApp.status == .enabled
 
         themes = engine.themes
-        engine.onStatus = { [weak self] status in
-            Task { @MainActor in self?.status = status }
+        engine.onStatus = { [weak self, weak engine] status in
+            // A scan can change settings on its own, such as finding that another Mac themes iCloud folders.
+            let settings = engine?.settings
+            Task { @MainActor in
+                self?.status = status
+                if let settings { self?.preferences = settings }
+            }
         }
         let watcher = FolderWatcher(path: engine.home.path) { [weak engine] paths in
             engine?.handleChanges(in: paths)
@@ -136,6 +141,19 @@ final class AppModel: ObservableObject {
         guard clamped != preferences.folderOpacity else { return }
         finderRestartPending = true
         change { $0.folderOpacity = clamped }
+    }
+    /// Themes iCloud folders on this Mac (unless another Mac already does) or leaves them alone.
+    func setThemeICloudFolders(_ value: Bool) {
+        change {
+            $0.iCloudFolders = value ? .thisMac : .off
+            $0.iCloudOwnerName = nil
+        }
+    }
+    func setICloudAppearance(_ value: Appearance) { change { $0.iCloudAppearance = value } }
+    /// Makes this Mac the one that themes iCloud folders, replacing the other Mac's icons on them.
+    func takeOverICloudFolders() {
+        engine.takeOverICloudFolders()
+        change { _ in }
     }
     func setRestartFinder(_ value: Bool) { change(rescan: false) { $0.restartFinderAfterThemeChange = value } }
     /// Changes one of the "Disks & favorites" settings and rescans.

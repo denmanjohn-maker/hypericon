@@ -6,10 +6,11 @@ final class EngineTests: TempDirTestCase {
     private var home: URL!
     private var setter: FakeIconSetter!
 
-    private func makeEngine(iconSetter: IconSetter? = nil, system: SystemPlaces = .none) -> Engine {
-        let engine = Engine(paths: AppPaths(base: root.appendingPathComponent("support", isDirectory: true)),
+    private func makeEngine(iconSetter: IconSetter? = nil, system: SystemPlaces = .none, support: String = "support",
+                            deviceName: String = "Mac A") -> Engine {
+        let engine = Engine(paths: AppPaths(base: root.appendingPathComponent(support, isDirectory: true)),
                             themeStore: ThemeStore(directories: [Self.bundledThemes]),
-                            setter: iconSetter ?? setter, home: home, system: system)
+                            setter: iconSetter ?? setter, home: home, system: system, deviceName: deviceName)
         home = engine.home
         return engine
     }
@@ -722,6 +723,161 @@ final class EngineTests: TempDirTestCase {
         XCTAssertEqual(engine.settings.appearance, .system)
         XCTAssertFalse(engine.settings.pickleballFlair)
         XCTAssertNil(engine.journal["/tmp/x"]?.flair)
+        XCTAssertEqual(engine.settings.iCloudFolders, .thisMac)
+        XCTAssertEqual(engine.settings.iCloudAppearance, .light)
+        XCTAssertNil(engine.journal["/tmp/x"]?.synced)
+        XCTAssertNotNil(engine.settings.deviceID)
+    }
+
+    // MARK: iCloud folders
+
+    /// Desktop and Documents are synced by iCloud in these tests; everything else is local.
+    private func makeSyncedEngine(support: String = "support", deviceName: String = "Mac A") -> Engine {
+        let synced = FakeSyncedFolders()
+        let engine = makeEngine(system: SystemPlaces(synced: synced), support: support, deviceName: deviceName)
+        synced.roots = [folder("Desktop"), folder("Documents")]
+        return engine
+    }
+
+    private func owner(_ folder: URL) -> SyncOwner? { SyncOwner.read(from: folder) }
+
+    func testSyncOwnerMarkersRoundTripAndTheNewestClaimWins() {
+        let owner = SyncOwner(deviceID: "B", claim: 200, deviceName: "Mac | B")
+        XCTAssertEqual(SyncOwner(value: owner.value), owner)
+        XCTAssertNil(SyncOwner(value: "garbage"))
+        XCTAssertTrue(owner.outranks(deviceID: "A", claim: 100))
+        XCTAssertTrue(owner.outranks(deviceID: "A", claim: nil))
+        XCTAssertFalse(owner.outranks(deviceID: "A", claim: 300))
+        XCTAssertFalse(owner.outranks(deviceID: "B", claim: nil))
+        // A tie goes to the smaller device ID, so two Macs that start at once agree.
+        XCTAssertTrue(owner.outranks(deviceID: "C", claim: 200))
+        XCTAssertFalse(owner.outranks(deviceID: "A", claim: 200))
+    }
+
+    func testICloudFoldersKeepOneVersionAndCarryThisMacsMarker() {
+        let engine = makeSyncedEngine()
+        engine.update { $0.themeID = "halloween" }
+        engine.applyAllNow()
+        let shots = folder("Desktop/shots")
+        XCTAssertTrue(iconPath(shots).contains("/halloween/light/"), iconPath(shots))
+        XCTAssertEqual(owner(shots)?.deviceID, engine.settings.deviceID)
+        XCTAssertEqual(owner(shots)?.deviceName, "Mac A")
+        XCTAssertEqual(owner(folder("Desktop"))?.deviceID, engine.settings.deviceID)
+        XCTAssertNil(owner(folder("Projects/api")))
+        XCTAssertEqual(engine.journal[shots.path]?.synced, true)
+        XCTAssertNil(engine.journal[folder("Projects/api").path]?.synced)
+        XCTAssertNotNil(engine.settings.iCloudClaim)
+
+        // Dark mode redraws local folders only: synced ones would be uploaded to every Mac on every switch.
+        XCTAssertTrue(engine.setSystemAppearance(.dark))
+        engine.applyAllNow()
+        XCTAssertTrue(iconPath(folder("Projects/api")).contains("/halloween/dark/"))
+        XCTAssertTrue(iconPath(shots).contains("/halloween/light/"), iconPath(shots))
+        XCTAssertTrue(iconPath(folder("Desktop")).hasSuffix("/halloween/places/desktop.png"), iconPath(folder("Desktop")))
+        XCTAssertEqual(setter.setCounts[shots], 1)
+
+        // The version for iCloud folders is its own setting.
+        engine.update { $0.iCloudAppearance = .dark }
+        engine.applyAllNow()
+        XCTAssertTrue(iconPath(shots).contains("/halloween/dark/"), iconPath(shots))
+
+        // Restoring removes the marker too.
+        engine.restoreAllNow(deep: true)
+        XCTAssertNil(owner(shots))
+        XCTAssertEqual(iconFiles(), [])
+    }
+
+    func testAnIconStillComingDownFromICloudIsNotWrittenAgain() throws {
+        let engine = makeSyncedEngine()
+        engine.update { $0.themeID = "halloween" }
+        engine.applyAllNow()
+        let shots = folder("Desktop/shots")
+        try FileManager.default.removeItem(at: shots.appendingPathComponent(iconFileName))
+        engine.applyAllNow()
+        XCTAssertEqual(setter.setCounts[shots], 1)
+        // A local folder that lost its icon gets it back as before.
+        let api = folder("Projects/api")
+        try FileManager.default.removeItem(at: api.appendingPathComponent(iconFileName))
+        engine.applyAllNow()
+        XCTAssertEqual(setter.setCounts[api], 2)
+    }
+
+    func testASecondMacLeavesICloudFoldersToTheFirst() {
+        let macA = makeSyncedEngine()
+        macA.update { $0.themeID = "halloween" }
+        macA.applyAllNow()
+        let shots = folder("Desktop/shots")
+        let markerA = owner(shots)
+
+        let macB = makeSyncedEngine(support: "support-b", deviceName: "Mac B")
+        XCTAssertNotEqual(macB.settings.deviceID, macA.settings.deviceID)
+        macB.update { $0.themeID = "synthwave-84" }
+        macB.applyAllNow()
+        XCTAssertEqual(macB.settings.iCloudFolders, .otherMac)
+        XCTAssertEqual(macB.settings.iCloudOwnerName, "Mac A")
+        XCTAssertTrue(iconPath(shots).contains("/halloween/"), iconPath(shots))
+        XCTAssertTrue(iconPath(folder("Desktop")).contains("/halloween/"))
+        XCTAssertEqual(owner(shots), markerA)
+        XCTAssertEqual(setter.setCounts[shots], 1)
+        XCTAssertNil(macB.journal[shots.path])
+        // Its local folders are still themed.
+        XCTAssertTrue(iconPath(folder("Projects/api")).contains("/synthwave-84/"))
+
+        // Changes reported by the watcher (such as iCloud bringing down Mac A's icons) don't make it write either.
+        macB.handleChanges(in: [shots.path, folder("Desktop").path])
+        let done = expectation(description: "queued scan")
+        // Runs on the engine's queue after the watcher's changes.
+        macB.applyAll { _ in done.fulfill() }
+        wait(for: [done], timeout: 10)
+        XCTAssertEqual(setter.setCounts[shots], 1)
+
+        // Restoring on Mac B leaves Mac A's icons on the synced folders.
+        macB.restoreAllNow(deep: true)
+        XCTAssertTrue(iconPath(shots).contains("/halloween/"))
+        XCTAssertEqual(owner(shots), markerA)
+    }
+
+    func testTakingOverMovesICloudFoldersToThisMac() {
+        let macA = makeSyncedEngine()
+        macA.update {
+            $0.themeID = "halloween"
+            $0.iCloudClaim = 1000
+        }
+        macA.applyAllNow()
+        let macB = makeSyncedEngine(support: "support-b", deviceName: "Mac B")
+        macB.update { $0.themeID = "synthwave-84" }
+        macB.applyAllNow()
+        XCTAssertEqual(macB.settings.iCloudFolders, .otherMac)
+
+        macB.takeOverICloudFolders()
+        macB.applyAllNow()
+        let shots = folder("Desktop/shots")
+        XCTAssertEqual(macB.settings.iCloudFolders, .thisMac)
+        XCTAssertTrue(iconPath(shots).contains("/synthwave-84/"), iconPath(shots))
+        XCTAssertEqual(owner(shots)?.deviceName, "Mac B")
+        XCTAssertEqual(macB.journal[shots.path]?.synced, true)
+
+        // Mac A sees the newer claim, hands over and forgets its own entries without touching Mac B's icons.
+        macA.applyAllNow()
+        XCTAssertEqual(macA.settings.iCloudFolders, .otherMac)
+        XCTAssertEqual(macA.settings.iCloudOwnerName, "Mac B")
+        XCTAssertNil(macA.journal[shots.path])
+        XCTAssertTrue(iconPath(shots).contains("/synthwave-84/"))
+        XCTAssertEqual(owner(shots)?.deviceName, "Mac B")
+    }
+
+    func testTurningICloudFoldersOffRestoresThemAndKeepsLocalOnes() {
+        let engine = makeSyncedEngine()
+        engine.update { $0.themeID = "halloween" }
+        engine.applyAllNow()
+        engine.update { $0.iCloudFolders = .off }
+        engine.applyAllNow()
+        let shots = folder("Desktop/shots")
+        XCTAssertEqual(iconPath(shots), "")
+        XCTAssertNil(owner(shots))
+        XCTAssertEqual(iconPath(folder("Desktop")), "")
+        XCTAssertNil(engine.journal[shots.path])
+        XCTAssertTrue(iconPath(folder("Projects/api")).contains("/halloween/"))
     }
 
     /// Exercises the real Finder icon API. Skipped where the machine cannot set icons (some headless CI hosts).
