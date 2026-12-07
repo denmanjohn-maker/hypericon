@@ -25,8 +25,9 @@ restore_folder() {
   xattr -p "$ATTR" "$dir" >/dev/null 2>&1 || return 0
   local owner
   owner="$(xattr -p "$OWNER_ATTR" "$dir" 2>/dev/null || true)"
-  if [ -n "$owner" ] && [ -n "$DEVICE_ID" ] && [ "${owner%%|*}" != "$DEVICE_ID" ]; then
-    printf 'skipped   %s (themed by another Mac through iCloud)\n' "$dir"
+  # Without this Mac's ID, an iCloud folder can't be told apart from one another Mac themed, so leave it.
+  if [ -n "$owner" ] && { [ -z "$DEVICE_ID" ] || [ "${owner%%|*}" != "$DEVICE_ID" ]; }; then
+    printf 'skipped   %s (iCloud folder themed by %s)\n' "$dir" "${owner##*|}"
     return 0
   fi
   # Ask Finder's own API to remove the custom icon.

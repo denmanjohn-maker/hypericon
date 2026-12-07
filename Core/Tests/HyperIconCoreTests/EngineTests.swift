@@ -866,6 +866,86 @@ final class EngineTests: TempDirTestCase {
         XCTAssertEqual(owner(shots)?.deviceName, "Mac B")
     }
 
+    func testFoldersThemedBeforeTheyWereSyncedGetAMarkerWithoutBeingRedrawn() {
+        let synced = FakeSyncedFolders()
+        let engine = makeEngine(system: SystemPlaces(synced: synced))
+        engine.update { $0.themeID = "halloween" }
+        engine.applyAllNow()
+        let shots = folder("Desktop/shots")
+        XCTAssertNil(owner(shots))
+        XCTAssertNil(engine.journal[shots.path]?.synced)
+
+        // iCloud Desktop & Documents is turned on (or HyperIcon is updated to a version with markers).
+        synced.roots = [folder("Desktop"), folder("Documents")]
+        engine.applyAllNow()
+        XCTAssertEqual(owner(shots)?.deviceID, engine.settings.deviceID)
+        XCTAssertEqual(owner(folder("Desktop"))?.deviceID, engine.settings.deviceID)
+        XCTAssertEqual(engine.journal[shots.path]?.synced, true)
+        XCTAssertEqual(setter.setCounts[shots], 1)
+    }
+
+    func testTakingOverBeatsAClaimFromAMacWhoseClockRunsAhead() {
+        let macA = makeSyncedEngine()
+        let future = Date().timeIntervalSince1970 + 86_400 * 365
+        macA.update {
+            $0.themeID = "halloween"
+            $0.iCloudClaim = future
+        }
+        macA.applyAllNow()
+        let macB = makeSyncedEngine(support: "support-b", deviceName: "Mac B")
+        macB.update { $0.themeID = "synthwave-84" }
+        macB.applyAllNow()
+        XCTAssertEqual(macB.settings.iCloudFolders, .otherMac)
+
+        macB.takeOverICloudFolders()
+        XCTAssertGreaterThan(macB.settings.iCloudClaim ?? 0, future)
+        macB.applyAllNow()
+        let shots = folder("Desktop/shots")
+        XCTAssertEqual(macB.settings.iCloudFolders, .thisMac)
+        XCTAssertEqual(owner(shots)?.deviceName, "Mac B")
+        XCTAssertTrue(iconPath(shots).contains("/synthwave-84/"), iconPath(shots))
+    }
+
+    func testTheOwnerNameFollowsAThirdMacThatTakesOver() {
+        let macA = makeSyncedEngine()
+        macA.update {
+            $0.themeID = "halloween"
+            $0.iCloudClaim = 1000
+        }
+        macA.applyAllNow()
+        let macB = makeSyncedEngine(support: "support-b", deviceName: "Mac B")
+        macB.update { $0.themeID = "halloween" }
+        macB.applyAllNow()
+        XCTAssertEqual(macB.settings.iCloudOwnerName, "Mac A")
+
+        let macC = makeSyncedEngine(support: "support-c", deviceName: "Mac C")
+        macC.update { $0.themeID = "valentine" }
+        macC.takeOverICloudFolders()
+        macC.applyAllNow()
+        XCTAssertEqual(owner(folder("Desktop/shots"))?.deviceName, "Mac C")
+
+        macB.applyAllNow()
+        XCTAssertEqual(macB.settings.iCloudFolders, .otherMac)
+        XCTAssertEqual(macB.settings.iCloudOwnerName, "Mac C")
+        XCTAssertEqual(owner(folder("Desktop/shots"))?.deviceName, "Mac C")
+    }
+
+    func testRestoreLeavesAnotherMacsIconEvenOnAnOlderJournalEntry() {
+        let engine = makeEngine()
+        engine.update { $0.themeID = "halloween" }
+        engine.applyAllNow()
+        let shots = folder("Desktop/shots")
+        XCTAssertNil(engine.journal[shots.path]?.synced)
+        // Another Mac has since themed it through iCloud.
+        let other = SyncOwner(deviceID: "other-mac", claim: 5, deviceName: "Mac Z")
+        Xattr.set(ownerAttribute, value: other.value, on: shots)
+        engine.restoreAllNow(deep: true)
+        XCTAssertNotEqual(iconPath(shots), "")
+        XCTAssertEqual(owner(shots), other)
+        XCTAssertNil(engine.journal[shots.path])
+        XCTAssertEqual(iconPath(folder("Projects/api")), "")
+    }
+
     func testTurningICloudFoldersOffRestoresThemAndKeepsLocalOnes() {
         let engine = makeSyncedEngine()
         engine.update { $0.themeID = "halloween" }

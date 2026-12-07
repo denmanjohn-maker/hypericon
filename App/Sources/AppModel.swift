@@ -40,12 +40,13 @@ final class AppModel: ObservableObject {
         launchAtLogin = SMAppService.mainApp.status == .enabled
 
         themes = engine.themes
-        engine.onStatus = { [weak self, weak engine] status in
-            // A scan can change settings on its own, such as finding that another Mac themes iCloud folders.
-            let settings = engine?.settings
+        engine.onStatus = { [weak self] status in
             Task { @MainActor in
-                self?.status = status
-                if let settings { self?.preferences = settings }
+                guard let self else { return }
+                self.status = status
+                // A scan can change settings on its own, such as finding that another Mac themes iCloud folders.
+                // Read them now rather than when the update was queued, so a newer change isn't overwritten.
+                self.preferences = self.engine.settings
             }
         }
         let watcher = FolderWatcher(path: engine.home.path) { [weak engine] paths in
