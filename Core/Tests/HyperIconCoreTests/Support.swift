@@ -99,3 +99,13 @@ final class FakeBootDisk: BootDiskIconSetting {
 
     func backUpIcon(to destination: URL) -> Bool { current != nil }
 }
+
+/// Stands in for iCloud Drive: folders in or under `roots` are synced.
+final class FakeSyncedFolders: SyncedFolderDetecting {
+    var roots: [URL] = []
+    func isSynced(_ folder: URL) -> Bool {
+        let path = folder.canonicalFolder.path
+        return roots.contains { path == $0.path || path.hasPrefix($0.path + "/") }
+    }
+    func refresh() {}
+}

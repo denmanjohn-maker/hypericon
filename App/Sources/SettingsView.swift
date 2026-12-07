@@ -96,6 +96,28 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            Section("iCloud Desktop & Documents") {
+                Toggle("Theme folders that iCloud syncs",
+                       isOn: Binding(get: { model.preferences.iCloudFolders != .off },
+                                     set: { model.setThemeICloudFolders($0) }))
+                if model.preferences.iCloudFolders == .otherMac {
+                    LabeledContent("Themed by \(model.preferences.iCloudOwnerName ?? "another Mac")") {
+                        Button("Take Over") { model.takeOverICloudFolders() }
+                    }
+                }
+                Picker("Icon style for iCloud folders",
+                       selection: Binding(get: { model.preferences.iCloudAppearance }, set: { model.setICloudAppearance($0) })) {
+                    Text("Light").tag(Appearance.light)
+                    Text("Dark").tag(Appearance.dark)
+                }
+                .pickerStyle(.segmented)
+                .disabled(model.preferences.iCloudFolders != .thisMac)
+                Text("iCloud shares these folders' icons with your other Macs, so only one Mac themes them and the "
+                     + "others show its icons. They keep one style instead of switching with light and dark mode, "
+                     + "so iCloud isn't uploading every folder twice a day.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             Section("Excluded folders") {
                 if model.preferences.excludedPaths.isEmpty {
                     Text("No folders excluded.").foregroundStyle(.secondary)

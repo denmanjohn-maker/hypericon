@@ -36,6 +36,8 @@ public final class Engine {
     private var _status = EngineStatus()
     private var _systemAppearance: Appearance = .light
     private var generation = 0
+    /// This Mac's name, written on the iCloud folders it themes so other Macs can say who themes them.
+    private let deviceName: String
 
     /// Home-level folders whose purpose is fixed regardless of what is in them.
     private static let wellKnown: [String: FolderCategory] = [
@@ -43,18 +45,24 @@ public final class Engine {
     ]
 
     public init(paths: AppPaths = AppPaths(), themeStore: ThemeStore, setter: IconSetter = WorkspaceIconSetter(),
-                home: URL = FileManager.default.homeDirectoryForCurrentUser, system: SystemPlaces = .none) {
+                home: URL = FileManager.default.homeDirectoryForCurrentUser, system: SystemPlaces = .none,
+                deviceName: String? = nil) {
         self.paths = paths
         self.home = home.canonicalFolder
         self.themeStore = themeStore
         self.setter = setter
         self.system = system
+        self.deviceName = deviceName ?? Host.current().localizedName ?? ProcessInfo.processInfo.hostName
         paths.ensure()
         journal = Journal(url: paths.journal)
         // Finished icons are cheap to rebuild; start clean so edited themes are picked up.
         try? FileManager.default.removeItem(at: paths.cache)
         _settings = Preferences.load(from: paths.settings)
         _status.themedFolders = journal.count
+        if _settings.deviceID == nil {
+            _settings.deviceID = UUID().uuidString
+            _settings.save(to: paths.settings)
+        }
     }
 
     // MARK: state
@@ -190,11 +198,14 @@ public final class Engine {
         }
         let started = context.generation
         setStatus { $0.activity = .scanning }
+        system.synced?.refresh()
+        checkICloudOwner()
         var seen = Set<String>()
         var processed = 0
         context.scanner.walk { folder in
-            seen.insert(folder.path)
             self.apply(to: folder, context: context)
+            // A synced folder this Mac leaves alone is out of scope, so its icon is not kept up by this Mac.
+            if !self.isSynced(folder) || self.themesICloudFolders { seen.insert(folder.path) }
             processed += 1
             if processed % 50 == 0 { self.setStatus { _ in } }
             return self.currentGeneration == started
@@ -204,8 +215,14 @@ public final class Engine {
         if finished {
             // Folders that were deleted or moved no longer need an entry; folders that fell out of scope get their icon back.
             // Disks are handled by `syncDisks`, because an unplugged disk is not gone.
-            for entry in journal.all where entry.volumeUUID == nil && entry.place != .bootDisk && !seen.contains(entry.path) {
-                restore(entry)
+            let iCloudFoldersElsewhere = settings.iCloudFolders == .otherMac
+            for entry in journal.all where entry.volumeUUID == nil && entry.place != .bootDisk {
+                if iCloudFoldersElsewhere, entry.synced == true || isSynced(URL(fileURLWithPath: entry.path, isDirectory: true)) {
+                    // Another Mac themes iCloud folders now; the icon there is its icon, so only forget ours.
+                    journal.remove(entry.path)
+                } else if !seen.contains(entry.path) {
+                    restore(entry)
+                }
             }
             syncDisks(context: context, includeBootDisk: true)
         }
@@ -268,16 +285,96 @@ public final class Engine {
     /// Returns true if the folder's icon was changed.
     @discardableResult
     private func apply(to folder: URL, context: Context) -> Bool {
+        let synced = isSynced(folder)
+        if synced {
+            // Only one Mac themes folders iCloud syncs, so two Macs never write the same folder.
+            guard themesICloudFolders, !yieldICloudFolders(to: SyncOwner.read(from: folder)) else { return false }
+        }
+        // A synced folder holds one icon for every Mac, so it keeps one version instead of following light and dark.
+        let appearance = synced ? context.settings.iCloudAppearance : context.appearance
         if let place = favoritePlace(for: folder, context: context),
-           let icon = context.theme.placeIconURL(for: place, appearance: context.appearance, flair: context.settings.pickleballFlair) {
-            return set({ icon }, on: .folder(folder), category: .folder, place: place, color: nil, context: context)
+           let icon = context.theme.placeIconURL(for: place, appearance: appearance, flair: context.settings.pickleballFlair) {
+            return set({ icon }, on: .folder(folder), category: .folder, place: place, color: nil, context: context,
+                       appearance: appearance, synced: synced)
         }
         let category = resolveCategory(for: folder, context: context)
         let color = context.settings.matchTagColor ? FolderColor.of(folder) : .blue
         let opacity = context.settings.folderOpacity
-        return set({ self.finishedIcon(for: category, color: color, theme: context.theme, appearance: context.appearance,
+        return set({ self.finishedIcon(for: category, color: color, theme: context.theme, appearance: appearance,
                                        folderOpacity: opacity) }, on: .folder(folder),
-                   category: category, place: nil, color: color, context: context)
+                   category: category, place: nil, color: color, context: context, appearance: appearance, synced: synced)
+    }
+
+    // MARK: iCloud folders
+
+    private func isSynced(_ folder: URL) -> Bool { system.synced?.isSynced(folder) ?? false }
+
+    /// Whether this Mac themes folders iCloud syncs. Read live, so a hand-over found mid-scan applies at once.
+    private var themesICloudFolders: Bool { settings.iCloudFolders == .thisMac }
+
+    private var deviceID: String { settings.deviceID ?? "" }
+
+    /// Leaves iCloud folders to `owner` when it is another Mac with a newer claim. Returns true if this Mac now
+    /// leaves them alone. The choice sticks: if that Mac later restores its icons, this one does not take over.
+    @discardableResult
+    private func yieldICloudFolders(to owner: SyncOwner?) -> Bool {
+        let current = settings
+        guard current.iCloudFolders == .thisMac, let owner,
+              owner.outranks(deviceID: deviceID, claim: current.iCloudClaim) else { return false }
+        record {
+            $0.iCloudFolders = .otherMac
+            $0.iCloudOwnerName = owner.deviceName
+            $0.iCloudClaim = nil
+        }
+        // Lets Settings show the hand-over even when no icon changes (for example during a watcher pass).
+        setStatus { _ in }
+        return true
+    }
+
+    /// The markers on the synced folders in the home folder and the folders directly inside them.
+    private func syncedMarkers() -> [SyncOwner] {
+        guard let synced = system.synced else { return [] }
+        let fm = FileManager.default
+        var markers: [SyncOwner] = []
+        let top = (try? fm.contentsOfDirectory(at: home, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles])) ?? []
+        for folder in top where synced.isSynced(folder) {
+            let inside = (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles])) ?? []
+            markers += ([folder] + inside).compactMap(SyncOwner.read(from:))
+        }
+        return markers
+    }
+
+    /// Before a scan, looks at the markers on synced folders: a Mac that joins later yields before it writes
+    /// anything, and a Mac that already leaves them to another one keeps the owner's name current.
+    private func checkICloudOwner() {
+        let current = settings
+        switch current.iCloudFolders {
+        case .thisMac:
+            // The newest claim first, so the name shown is the Mac that themes them now.
+            for owner in syncedMarkers().sorted(by: { $0.claim > $1.claim }) where yieldICloudFolders(to: owner) {
+                return
+            }
+        case .otherMac:
+            guard let newest = syncedMarkers().filter({ $0.deviceID != deviceID }).max(by: { $0.claim < $1.claim }),
+                  newest.deviceName != current.iCloudOwnerName else { return }
+            record { $0.iCloudOwnerName = newest.deviceName }
+            setStatus { _ in }
+        case .off:
+            return
+        }
+    }
+
+    /// Makes this Mac the one that themes iCloud folders, replacing another Mac's icons on them. Call
+    /// `applyAll()` afterwards.
+    public func takeOverICloudFolders() {
+        // Newer than every claim on the folders, even one from a Mac whose clock runs ahead.
+        let highest = syncedMarkers().map(\.claim).max() ?? 0
+        let claim = max(Date().timeIntervalSince1970.rounded(), highest + 1)
+        update {
+            $0.iCloudFolders = .thisMac
+            $0.iCloudOwnerName = nil
+            $0.iCloudClaim = claim
+        }
     }
 
     /// Something that gets an icon: a folder (keyed by its path) or a disk (keyed by its UUID).
@@ -294,17 +391,32 @@ public final class Engine {
     /// Returns true if the icon was changed.
     @discardableResult
     private func set(_ makeIcon: () -> URL?, on target: Target, category: FolderCategory, place: Place?, color: FolderColor?,
-                     context: Context) -> Bool {
+                     context: Context, appearance: Appearance? = nil, synced: Bool = false) -> Bool {
+        let appearance = appearance ?? context.appearance
         let existing = journal[target.key]
         let wantsFlair = context.settings.pickleballFlair && place?.hasFlair == true
         let hasIcon = setter.hasCustomIcon(target.url)
         let mountPath = target.volumeUUID == nil ? nil : target.url.path
+        // On a synced folder, the Mac whose marker is on it (if any). Another Mac's marker means its icon is there now.
+        let owner = synced ? SyncOwner.read(from: target.url) : nil
         if let existing, existing.themeID == context.theme.id, existing.category == category, existing.place == place,
            existing.color == color, existing.mountPath == mountPath, existing.pendingRestore != true,
-           (existing.appearance ?? .light) == context.appearance, (existing.flair ?? false) == wantsFlair,
+           (existing.appearance ?? .light) == appearance, (existing.flair ?? false) == wantsFlair,
            place != nil || existing.artworkRevision == Self.artworkRevision,
-           place != nil || (existing.folderOpacity ?? 100) == context.settings.folderOpacity, hasIcon {
-            return false
+           place != nil || (existing.folderOpacity ?? 100) == context.settings.folderOpacity,
+           owner == nil || owner?.deviceID == deviceID {
+            // Up to date. A synced folder with this Mac's marker but no icon file is most likely still coming down
+            // from iCloud; writing it again would only upload it again.
+            if synced, hasIcon, owner == nil || existing.synced != true {
+                // Themed before this folder was known to be synced (or before an update added markers): add the
+                // marker so other Macs see who themes it, without drawing the icon again.
+                var updated = existing
+                updated.synced = true
+                journal.record(updated)
+                markAsThisMacs(target.url)
+                return false
+            }
+            if hasIcon || owner != nil { return false }
         }
         if let uuid = target.volumeUUID {
             if failedVolumes[uuid] == currentGeneration { return false }
@@ -323,13 +435,14 @@ public final class Engine {
         entry.volumeUUID = target.volumeUUID
         entry.mountPath = mountPath
         entry.pendingRestore = nil
-        entry.appearance = context.appearance
+        entry.appearance = appearance
+        entry.synced = synced ? true : nil
         entry.artworkRevision = place == nil ? Self.artworkRevision : nil
         entry.flair = wantsFlair ? true : nil
         entry.folderOpacity = place == nil && context.settings.folderOpacity != 100 ? context.settings.folderOpacity : nil
         entry.date = Date()
 
-        if existing == nil, hasIcon, !Xattr.has(appliedAttribute, on: target.url) {
+        if existing == nil, hasIcon, owner == nil, !Xattr.has(appliedAttribute, on: target.url) {
             // The user gave this folder or disk its own icon.
             guard context.settings.overrideCustomIcons else { return false }
             let name = UUID().uuidString + ".tiff"
@@ -354,7 +467,19 @@ public final class Engine {
             return false
         }
         Xattr.set(appliedAttribute, value: "\(context.theme.id)/\(place?.rawValue ?? category.rawValue)", on: target.url)
+        if synced { markAsThisMacs(target.url) }
         return true
+    }
+
+    /// Writes this Mac's marker on a synced folder it just themed, claiming iCloud folders if it had not yet.
+    private func markAsThisMacs(_ folder: URL) {
+        var claim = settings.iCloudClaim
+        if claim == nil {
+            let now = Date().timeIntervalSince1970.rounded()
+            record { $0.iCloudClaim = now }
+            claim = now
+        }
+        Xattr.set(ownerAttribute, value: SyncOwner(deviceID: deviceID, claim: claim ?? 0, deviceName: deviceName).value, on: folder)
     }
 
     // MARK: places outside the scan
@@ -529,9 +654,15 @@ public final class Engine {
         }
         var isDir: ObjCBool = false
         let exists = FileManager.default.fileExists(atPath: folder.path, isDirectory: &isDir) && isDir.boolValue
+        if exists, let owner = SyncOwner.read(from: folder), owner.deviceID != deviceID {
+            // Another Mac themes this synced folder now and the icon on it is that Mac's: leave it.
+            undoBookkeeping(entry)
+            return .restored
+        }
         if exists {
             setter.setIcon(nil, for: folder)
             Xattr.remove(appliedAttribute, from: folder)
+            Xattr.remove(ownerAttribute, from: folder)
             if let backup = entry.backup {
                 setter.setIcon(paths.backups.appendingPathComponent(backup), for: folder)
             }
@@ -593,8 +724,11 @@ public final class Engine {
                 continue
             }
             guard (try? url.resourceValues(forKeys: Set(keys)))?.isDirectory == true, Xattr.has(appliedAttribute, on: url) else { continue }
+            // Synced folders themed by another Mac keep that Mac's icon.
+            if let owner = SyncOwner.read(from: url), owner.deviceID != deviceID { continue }
             setter.setIcon(nil, for: url)
             Xattr.remove(appliedAttribute, from: url)
+            Xattr.remove(ownerAttribute, from: url)
             GitExclude.remove(from: url)
             count += 1
         }

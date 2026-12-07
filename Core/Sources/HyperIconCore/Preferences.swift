@@ -60,6 +60,19 @@ public struct Preferences: Codable, Equatable, Sendable {
     /// How opaque the plain folder drawn under each theme's artwork is, in percent. 0 hides it and shows only
     /// the artwork; 100 is a solid folder.
     public var folderOpacity = 100
+    /// Which Mac themes folders that iCloud syncs (Desktop and Documents with iCloud's "Desktop & Documents
+    /// Folders"). Only one Mac does, so two Macs never fight over the same folders.
+    public var iCloudFolders: ICloudFolderMode = .thisMac
+    /// The Mac that themes iCloud folders, when it is another one.
+    public var iCloudOwnerName: String?
+    /// When this Mac started theming iCloud folders (seconds since 1970), or nil if it has not. The newest claim
+    /// wins, which is how "Take over" works.
+    public var iCloudClaim: Double?
+    /// The version iCloud folders are drawn in. A synced folder holds one icon for every Mac, so it does not
+    /// follow light and dark mode; that would upload every folder twice a day.
+    public var iCloudAppearance: Appearance = .light
+    /// A random ID for this Mac, made on first launch. Marks the iCloud folders this Mac themed.
+    public var deviceID: String?
 
     public init() {}
 
@@ -82,6 +95,11 @@ public struct Preferences: Codable, Equatable, Sendable {
         pickleballFlair = try c.decodeIfPresent(Bool.self, forKey: .pickleballFlair) ?? false
         restartFinderAfterThemeChange = try c.decodeIfPresent(Bool.self, forKey: .restartFinderAfterThemeChange) ?? true
         folderOpacity = min(100, max(0, try c.decodeIfPresent(Int.self, forKey: .folderOpacity) ?? 100))
+        iCloudFolders = (try? c.decodeIfPresent(ICloudFolderMode.self, forKey: .iCloudFolders)) ?? .thisMac
+        iCloudOwnerName = try c.decodeIfPresent(String.self, forKey: .iCloudOwnerName)
+        iCloudClaim = try c.decodeIfPresent(Double.self, forKey: .iCloudClaim)
+        iCloudAppearance = (try? c.decodeIfPresent(Appearance.self, forKey: .iCloudAppearance)) ?? .light
+        deviceID = try c.decodeIfPresent(String.self, forKey: .deviceID)
     }
 
     public static func load(from url: URL) -> Preferences {

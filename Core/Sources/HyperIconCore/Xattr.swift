@@ -4,6 +4,10 @@ import Foundation
 /// even if the journal is lost.
 public let appliedAttribute = "com.hypericon.applied"
 
+/// Extended attribute on folders iCloud syncs, naming the Mac that themes them (see `SyncOwner`). The `#S` suffix
+/// asks macOS to sync the attribute with the folder, so every Mac can read it.
+public let ownerAttribute = "com.hypericon.owner#S"
+
 extension URL {
     /// The folder's real on-disk location with symlinks resolved, in the same form the file system reports
     /// for its children (for example `/private/var/...` rather than `/var/...`).
@@ -19,6 +23,18 @@ enum Xattr {
         let bytes = Array(value.utf8)
         _ = url.withUnsafeFileSystemRepresentation { path in
             setxattr(path, name, bytes, bytes.count, 0, 0)
+        }
+    }
+
+    static func get(_ name: String, from url: URL) -> String? {
+        url.withUnsafeFileSystemRepresentation { path -> String? in
+            guard let path else { return nil }
+            let size = getxattr(path, name, nil, 0, 0, 0)
+            guard size >= 0 else { return nil }
+            var bytes = [UInt8](repeating: 0, count: size)
+            let read = getxattr(path, name, &bytes, size, 0, 0)
+            guard read >= 0 else { return nil }
+            return String(decoding: bytes.prefix(read), as: UTF8.self)
         }
     }
 

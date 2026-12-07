@@ -12,17 +12,29 @@
 set -uo pipefail
 
 ATTR="com.hypericon.applied"
+# On folders iCloud syncs: which Mac themed them ("<device id>|<claim>|<name>").
+OWNER_ATTR="com.hypericon.owner#S"
 SUPPORT="$HOME/Library/Application Support/HyperIcon"
+# This Mac's ID, so icons another Mac put on iCloud folders are left alone.
+DEVICE_ID="$(/usr/bin/plutil -extract deviceID raw -o - "$SUPPORT/settings.json" 2>/dev/null || true)"
 count=0
 
 restore_folder() {
   local dir="$1"
   [ -d "$dir" ] || return 0
   xattr -p "$ATTR" "$dir" >/dev/null 2>&1 || return 0
+  local owner
+  owner="$(xattr -p "$OWNER_ATTR" "$dir" 2>/dev/null || true)"
+  # Without this Mac's ID, an iCloud folder can't be told apart from one another Mac themed, so leave it.
+  if [ -n "$owner" ] && { [ -z "$DEVICE_ID" ] || [ "${owner%%|*}" != "$DEVICE_ID" ]; }; then
+    printf 'skipped   %s (iCloud folder themed by %s)\n' "$dir" "${owner##*|}"
+    return 0
+  fi
   # Ask Finder's own API to remove the custom icon.
   /usr/bin/osascript -l JavaScript -e 'ObjC.import("AppKit"); function run(argv) { $.NSWorkspace.sharedWorkspace.setIconForFileOptions($(), argv[0], 0); }' "$dir" >/dev/null 2>&1
   rm -f "$dir/Icon"$'\r'
   xattr -d "$ATTR" "$dir" 2>/dev/null
+  xattr -d "$OWNER_ATTR" "$dir" 2>/dev/null
   local exclude="$dir/.git/info/exclude"
   if [ -f "$exclude" ] && grep -q "^# HyperIcon:" "$exclude"; then
     /usr/bin/sed -i '' -e '/^# HyperIcon:/{N;d;}' "$exclude"
