@@ -26,9 +26,20 @@ public final class BootVolumeIcon: BootDiskIconSetting {
         self.administrator = administrator
     }
 
+    /// True only when Finder would show the icon: the `.icns` file is there *and* the volume's custom-icon bit
+    /// is set. macOS updates can clear the bit while leaving the file, and checking the file alone then reports
+    /// the startup disk as themed forever while Finder shows the stock drive.
     public func hasCustomIcon() -> Bool {
-        FileManager.default.fileExists(atPath: iconFile.path)
+        hasIconFile && Self.finderInfo(of: root)[8] & 0x04 != 0
     }
+
+    public func diagnosis() -> BootDiskDiagnosis {
+        BootDiskDiagnosis(iconFile: hasIconFile,
+                          iconFileWritable: FileManager.default.isWritableFile(atPath: iconFile.path),
+                          customIconBit: Self.finderInfo(of: root)[8] & 0x04 != 0)
+    }
+
+    private var hasIconFile: Bool { FileManager.default.fileExists(atPath: iconFile.path) }
 
     public func backUpIcon(to destination: URL) -> Bool {
         (try? FileManager.default.copyItem(at: iconFile, to: destination)) != nil

@@ -65,9 +65,17 @@ public protocol BootDiskIconSetting: AnyObject {
     /// Sets the startup disk's icon from a PNG, or removes it when `imageURL` is nil. If `backup` is given
     /// on removal, that icon file is put back instead. Returns false if the user cancelled or it failed.
     func setIcon(_ imageURL: URL?, restoring backup: URL?) -> Bool
+    /// Whether Finder shows a custom icon on the startup disk right now.
     func hasCustomIcon() -> Bool
     /// Copies the startup disk's current custom icon file, if it has one.
     func backUpIcon(to destination: URL) -> Bool
+}
+
+/// What is on the startup disk, for `hypericon status`.
+public struct BootDiskDiagnosis {
+    public var iconFile: Bool
+    public var iconFileWritable: Bool
+    public var customIconBit: Bool
 }
 
 /// The locations outside the home folder that HyperIcon can theme. Each is optional so tests and other

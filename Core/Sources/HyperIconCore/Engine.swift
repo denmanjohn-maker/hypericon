@@ -563,7 +563,7 @@ public final class Engine {
         if includeBootDisk, let context { syncBootDisk(context: context) }
     }
 
-    private static let bootDiskKey = "volume:boot"
+    static let bootDiskKey = "volume:boot"
     /// Bump when the bundled folder artwork is redrawn, so folders themed by an older version get the new icons.
     /// 2: artwork enlarged to fill the folder face.
     static let artworkRevision = 2

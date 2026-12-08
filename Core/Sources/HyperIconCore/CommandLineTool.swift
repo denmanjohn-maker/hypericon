@@ -55,6 +55,17 @@ public enum CommandLineTool {
             print("Theme: \(settings.themeID ?? "none")\(settings.paused ? " (paused)" : "")")
             print("Appearance: \(engine.appearance.rawValue) (\(settings.appearance.rawValue))")
             print("Themed folders: \(engine.journal.count)")
+            let boot = BootVolumeIcon().diagnosis()
+            let applied = engine.journal[Engine.bootDiskKey]?.themeID
+            func yesNo(_ b: Bool) -> String { b ? "yes" : "no" }
+            print("Macintosh HD: setting \(settings.themeBootDisk ? "on" : "off"), "
+                  + "themed with \(applied ?? "nothing"), icon file \(yesNo(boot.iconFile))"
+                  + (boot.iconFile ? " (writable: \(yesNo(boot.iconFileWritable)))" : "")
+                  + ", custom-icon flag \(yesNo(boot.customIconBit))")
+            if let declined = settings.declinedBootDiskChange {
+                print("  The password prompt for \(declined == "off" ? "removing the icon" : declined) was cancelled or failed; "
+                      + "it is not shown again until you pick a theme or turn Theme Macintosh HD back on.")
+            }
         case "classify":
             guard arguments.count > 1 else { print(usage); return 2 }
             let classifier = Classifier(rules: .load(overridesAt: paths.rules), preferGit: engine.settings.preferGit)

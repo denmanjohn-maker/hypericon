@@ -661,6 +661,25 @@ final class EngineTests: TempDirTestCase {
         XCTAssertTrue(iconPath(album).contains("/halloween/dark/"), iconPath(album))
     }
 
+    func testAStartupDiskIconLostOutsideHyperIconIsPutBackOnTheNextScan() {
+        let boot = FakeBootDisk()
+        let engine = makeEngine(system: SystemPlaces(bootDisk: boot))
+        engine.update {
+            $0.themeID = "harvest"
+            $0.themeBootDisk = true
+        }
+        engine.applyAllNow()
+        XCTAssertEqual(boot.calls.count, 1)
+
+        // A macOS update drops the icon; the journal still says harvest is applied.
+        boot.current = nil
+        engine.applyAllNow()
+        XCTAssertEqual(boot.calls.count, 2)
+        XCTAssertTrue(boot.hasCustomIcon())
+        engine.applyAllNow()
+        XCTAssertEqual(boot.calls.count, 2, "no new prompt once it is back")
+    }
+
     func testAScanOvertakenByAnAppearanceSwitchLeavesTheStartupDiskAlone() {
         let boot = FakeBootDisk()
         let volumes = FakeVolumes()
