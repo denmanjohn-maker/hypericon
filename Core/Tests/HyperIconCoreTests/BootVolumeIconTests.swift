@@ -58,6 +58,23 @@ final class BootVolumeIconTests: TempDirTestCase {
         XCTAssertFalse(hasCustomIconBit())
     }
 
+    func testAClearedCustomIconFlagCountsAsNoIconAndIsSetAgain() throws {
+        let boot = makeIcon()
+        XCTAssertTrue(boot.setIcon(artwork("harvest"), restoring: nil))
+        // As a macOS update can leave it: the file is still there but Finder no longer shows it.
+        var info = BootVolumeIcon.finderInfo(of: root)
+        info[8] &= ~0x04
+        _ = root.withUnsafeFileSystemRepresentation { setxattr($0, "com.apple.FinderInfo", info, info.count, 0, 0) }
+        XCTAssertFalse(boot.hasCustomIcon(), "a file Finder does not show is not a custom icon")
+        XCTAssertFalse(boot.diagnosis().customIconBit)
+        XCTAssertTrue(boot.diagnosis().iconFile)
+
+        XCTAssertTrue(boot.setIcon(artwork("harvest"), restoring: nil))
+        XCTAssertEqual(prompts, 2, "setting the flag again needs the password")
+        XCTAssertTrue(hasCustomIconBit())
+        XCTAssertTrue(boot.hasCustomIcon())
+    }
+
     func testAnIconFileTheUserCannotWriteFallsBackToOnePrompt() throws {
         let boot = makeIcon()
         XCTAssertTrue(boot.setIcon(artwork("harvest"), restoring: nil))
