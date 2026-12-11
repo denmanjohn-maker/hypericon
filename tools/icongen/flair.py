@@ -45,6 +45,7 @@ BASE = dict(
     snow=False, grain=False, gloss=False,
     stripes=None,      # a colour: diagonal hazard stripes across the paddle faces
     lights=False,      # floodlight glows (Pickleball at night)
+    holly=False,       # a sprig of holly where the crossed paddles meet
 )
 
 STYLES = {
@@ -118,6 +119,16 @@ STYLES = {
         net="#141416", mesh="#4a4a50", post="#26262b", tape="#f6f5f0",
         face="#f3f2ee", face2="#b4b2ac", edge="#121214", grip="#1d1d21", tapec="#9a9aa0",
         flame=("#55555c", "#b4b4ba", "#ffffff"), stripes="#26262b"),
+    "skull-and-stripes-color": dict(
+        ball="#f6f6f2", hole="#7a7a80", court="#8a8a90", court2="#5c5c62", kitchen="#b4b4b8", line="#ffffff",
+        net="#141416", mesh="#4a4a50", post="#26262b", tape="#f6f5f0",
+        face="#fbfaf6", face2="#d6d2ca", edge="#121214", grip="#1d1d21", tapec="#9a9aa0",
+        flame=("#55555c", "#b4b4ba", "#ffffff"), stripes="#d42a2e"),
+    "skull-and-stripes-christmas": dict(
+        ball="#d62828", hole="#7a1010", court="#1f6b40", court2="#174f30", kitchen="#c8102e", line="#ffffff",
+        net="#151826", mesh="#58637d", post="#151826", tape="#fbfaf6",
+        face="#fdfcf8", face2="#e0dbd2", edge="#151826", grip="#1d2130", tapec="#c9ced8",
+        flame=("#e2401c", "#ff9a2a", "#ffe38a"), stripes="#d42a2a", holly=True),
 }
 
 # Themes that draw their own dark version (`native_dark` in places.py) and are not Pickleball list their night
@@ -128,6 +139,18 @@ STYLES_DARK = {
         net="#050506", mesh="#5a5a62", post="#3a3a40", tape="#f0f0f0",
         face="#45454c", face2="#121215", edge="#050506", grip="#0c0c0e", tapec="#5a5a62",
         flame=("#8a8a92", "#dcdce0", "#ffffff"), stripes="#9a9aa2", rim="#f4f4f4", rim_glow=True, line_glow=True,
+        stroke_w=4),
+    "skull-and-stripes-color": dict(
+        ball="#ececea", hole="#55555c", court="#26262a", court2="#141417", kitchen="#34343a", line="#f0f0f0",
+        net="#050506", mesh="#5a5a62", post="#3a3a40", tape="#f0f0f0",
+        face="#f2efe8", face2="#c4bfb6", edge="#050506", grip="#0c0c0e", tapec="#5a5a62",
+        flame=("#8a8a92", "#dcdce0", "#ffffff"), stripes="#d42a33", rim="#f4f4f4", rim_glow=True, line_glow=True,
+        stroke_w=4),
+    "skull-and-stripes-christmas": dict(
+        ball="#d62828", hole="#7a1010", court="#123a26", court2="#0b2618", kitchen="#6e0f18", line="#f0f0f0",
+        net="#070912", mesh="#3a4258", post="#1e2538", tape="#f0f0f0",
+        face="#f2efe8", face2="#c4bfb6", edge="#070912", grip="#0c0e16", tapec="#5a6274",
+        flame=("#e2401c", "#ff9a2a", "#ffe38a"), stripes="#e0322e", rim="#f4f4f4", rim_glow=True, line_glow=True,
         stroke_w=4),
 }
 
@@ -308,7 +331,8 @@ def paddles(s):
     """Two paddles crossed at the grip, with a ball in front of the handles."""
     body = _paddle(s, -32) + _paddle(s, 32)
     b = ball(s, 256, 410, 56, rot=18)
-    top = lights(s, ((256, 410, 96),)) + f'<g filter="url(#gshadow)">{b}</g>' + outline(s, [circle_d(256, 410, 56)])
+    sprig = f'<g filter="url(#gshadow)">{places.holly(256, 316, .9)}</g>' if s["holly"] else ""
+    top = lights(s, ((256, 410, 96),)) + sprig + f'<g filter="url(#gshadow)">{b}</g>' + outline(s, [circle_d(256, 410, 56)])
     return flair_scene(s, body, top=top, defs=lin("pface", [(0, s["face"]), (1, s["face2"])], x2=.6, y2=1))
 
 
