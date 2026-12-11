@@ -1276,8 +1276,37 @@ _SKULL = ("M-40 -10C-40 -36 -22 -52 0 -52C22 -52 40 -36 40 -10C40 6 33 15 26 19V
           "Q-26 44 -26 36V19C-33 15 -40 6 -40 -10Z")
 
 
-def jolly(cx, cy, scale, fill, eye, edge=None, bones=True):
-    """A skull over crossed bones, about 200 units wide at scale 1, centred on the skull."""
+def santa_hat(red="#d42a2a", red2="#8e1414", fur="#fbfaf6", fur2="#d8d4cc"):
+    """A Santa hat in a skull's frame (see `jolly`): the fur brim across the top of the cranium, the cone
+    flopping over to the right and a pom-pom at its tip."""
+    fluff = "".join(f'<circle cx="{x}" cy="{y}" r="{r}" fill="{fur}"/>'
+                    for x, y, r in ((-44, -40, 11), (-28, -46, 11), (-10, -48, 11), (8, -48, 11), (26, -46, 11),
+                                    (42, -40, 11), (-36, -30, 9), (36, -30, 9)))
+    return (f'<path d="M-42 -46C-44 -100 0 -132 46 -126C72 -122 88 -108 92 -88C80 -98 64 -98 54 -88'
+            f'C50 -74 46 -60 44 -46Z" fill="url(#hatred)" stroke="{red2}" stroke-width="3" stroke-linejoin="round"/>'
+            f'<path d="M-18 -60C-14 -96 12 -114 40 -116" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="6" stroke-linecap="round"/>'
+            f'<rect x="-52" y="-54" width="104" height="26" rx="13" fill="{fur}"/>{fluff}'
+            f'<path d="M-46 -34Q0 -26 46 -34" fill="none" stroke="{fur2}" stroke-width="3" stroke-linecap="round"/>'
+            f'<circle cx="94" cy="-86" r="17" fill="{fur}"/><circle cx="88" cy="-80" r="7" fill="{fur2}" opacity=".7"/>'
+            f'<circle cx="100" cy="-92" r="6" fill="#fff"/>')
+
+
+def holly(cx, cy, scale=1, leaf="#2e9e4a", leaf2="#1a6b2e", berry="#d62828", rot=0):
+    """A sprig of holly: three spiky leaves and three berries, about 150 units across at scale 1."""
+    d = ("M0 0Q10 -12 18 -8L22 -18Q30 -12 36 -14L42 -24Q48 -14 56 -12L68 0L56 12Q48 14 42 24"
+         "L36 14Q30 12 22 18L18 8Q10 12 0 0Z")
+    leaves = "".join(f'<g transform="rotate({a})"><path d="{d}" fill="{leaf}" stroke="{leaf2}" stroke-width="3" stroke-linejoin="round"/>'
+                     f'<path d="M6 0H58" stroke="{leaf2}" stroke-width="3" stroke-linecap="round"/></g>'
+                     for a in (-155, -25, 95))
+    berries = "".join(f'<circle cx="{x}" cy="{y}" r="11" fill="{berry}" stroke="#5a0a0a" stroke-width="2"/>'
+                      f'<circle cx="{x - 3.5}" cy="{y - 3.5}" r="3.5" fill="#fff" opacity=".75"/>'
+                      for x, y in ((-9, -6), (10, -8), (0, 10)))
+    return f'<g transform="translate({cx} {cy}) rotate({rot}) scale({scale})">{leaves}{berries}</g>'
+
+
+def jolly(cx, cy, scale, fill, eye, edge=None, bones=True, hat=False):
+    """A skull over crossed bones, about 200 units wide at scale 1, centred on the skull. `hat` puts a Santa hat
+    on it (its gradient, #hatred, comes from SkullStripes.defs)."""
     st = f' stroke="{edge}" stroke-width="{3 / scale:.1f}" stroke-linejoin="round"' if edge else ""
     out = ""
     if bones:
@@ -1287,6 +1316,8 @@ def jolly(cx, cy, scale, fill, eye, edge=None, bones=True):
             f'<g fill="{eye}"><ellipse cx="-15" cy="-8" rx="11" ry="12"/><ellipse cx="15" cy="-8" rx="11" ry="12"/>'
             '<path d="M0 6-6 19H6Z"/></g>'
             f'<path d="M-13 30V44M-4 30V44M5 30V44M14 30V44" stroke="{eye}" stroke-width="3.5"/>')
+    if hat:
+        out += santa_hat()
     return f'<g transform="translate({cx} {cy}) scale({scale})">{out}</g>'
 
 
@@ -1295,14 +1326,15 @@ PADDLE_FACE = "M-70 -60Q-70 -110 -20 -110H20Q70 -110 70 -60V20Q70 60 30 60H-30Q-
 
 def ss_paddle(p, x, y, angle, scale=1, kind="plain", uid="a"):
     """An upright paddle about its pivot (x, y): face from y -110 to 60, grip to 125. `kind` is plain,
-    stripes (hazard stripes) or skull (a skull and crossbones on the face)."""
+    stripes (hazard stripes) or skull (a skull and crossbones on the face, in a Santa hat if the palette has `hat`)."""
     face = f'<path d="{PADDLE_FACE}" fill="url(#ssface)"/>'
     if kind == "stripes":
         bands = "".join(f'<rect x="{-220 + i * 40}" y="-240" width="20" height="480" fill="{p["stripe"]}"/>' for i in range(12))
-        face += (f'<clipPath id="ssc{uid}"><path d="{PADDLE_FACE}"/></clipPath>'
+        face = (f'<path d="{PADDLE_FACE}" fill="url(#ssstripe)"/>'
+                f'<clipPath id="ssc{uid}"><path d="{PADDLE_FACE}"/></clipPath>'
                  f'<g clip-path="url(#ssc{uid})"><g transform="rotate(35)">{bands}</g></g>')
     elif kind == "skull":
-        face = f'<path d="{PADDLE_FACE}" fill="url(#ssdark)"/>' + jolly(0, -30, .58, p["bone"], p["eye"], p["eye"])
+        face = f'<path d="{PADDLE_FACE}" fill="url(#ssdark)"/>' + jolly(0, -30, .58, p["bone"], p["eye"], p["eye"], hat=p.get("hat", False))
     body = (face
             + '<path d="M-46 -20C-40 -60 -20 -90 20 -98" fill="none" stroke="white" stroke-opacity=".22" stroke-width="8" stroke-linecap="round"/>'
             f'<path d="{PADDLE_FACE}" fill="none" stroke="{p["edge"]}" stroke-width="9" stroke-linejoin="round"/>'
@@ -1339,7 +1371,12 @@ def comet_flames(cx, cy, r, angle, cols, uid="f", length=1.0, glowing=False):
 
 class SkullStripes:
     """Skull-and-crossbones and hazard-striped paddles, flaming balls and stars, all in greyscale. Drawn natively
-    in both appearances: silver and bone by day; black paddles with white-hot flames in deep space by night."""
+    in both appearances: silver and bone by day; black paddles with white-hot flames in deep space by night.
+
+    The colour variants below (SkullStripesColor, SkullStripesXmas) draw the same scenes from their own palettes.
+    Optional palette keys: `sface`/`sface2` (the striped paddle's face, else `face`), `hat` (a Santa hat on every
+    skull), `holly` (holly where the paddles cross, and a wreath on the clubhouse door), `ball2`/`ball3` (the
+    other balls in a scene, else `ball`), `bulbs` (fairy lights along the clubhouse roof)."""
     native_dark = True
     balls = ["#f4f4f0", "#dcdcd8", "#c4c4c0", "#ececea", "#d0d0cc", "#e4e4e0", "#bcbcb8"]
 
@@ -1361,12 +1398,21 @@ class SkullStripes:
     def defs(p):
         return (Pickleball.defs(Pickleball.pal(False))  # the ball shine, pbs
                 + lin("ssface", [(0, p["face"]), (1, p["face2"])], x2=.6, y2=1)
-                + lin("ssdark", [(0, p["dk"]), (1, p["dk2"])], x2=.6, y2=1))
+                + lin("ssstripe", [(0, p.get("sface", p["face"])), (1, p.get("sface2", p["face2"]))], x2=.6, y2=1)
+                + lin("ssdark", [(0, p["dk"]), (1, p["dk2"])], x2=.6, y2=1)
+                + lin("hatred", [(0, "#ef4a3c"), (1, "#a8141a")], x2=.6, y2=1))
 
     @staticmethod
     def sparkles(p, spots):
         out = "".join(sparkle(x, y, s, p["star"]) for x, y, s in spots)
         return f'<g filter="url(#softglow)">{out}</g>' if p["dark"] else f'<g opacity=".75">{out}</g>'
+
+    @staticmethod
+    def holly(p, cx, cy, scale=1, rot=0):
+        """Holly for the Christmas palette; nothing for the others."""
+        if not p.get("holly"):
+            return ""
+        return f'<g filter="url(#gshadow)">{holly(cx, cy, scale, rot=rot)}</g>'
 
     @classmethod
     def ball(cls, p, cx, cy, r, angle, uid, rot=0, length=1.0, fill=None, hole=None):
@@ -1377,22 +1423,37 @@ class SkullStripes:
         return d, fl + f'<g filter="url(#gshadow)">{b}{edge}</g>'
 
     @classmethod
+    def small_balls(cls, p, spots):
+        """Extra little flaming balls in the Christmas palette's other colours (`ball2`, `ball3`)."""
+        defs = svg = ""
+        for i, (x, y, r, a, key) in enumerate(spots):
+            if key not in p:
+                continue
+            d, b = cls.ball(p, x, y, r, a, f"sb{i}", rot=i * 23, length=.8, fill=p[key], hole=_shade(p[key], .45))
+            defs += d
+            svg += b
+        return defs, svg
+
+    @classmethod
     def boot(cls, dark=False):
         """The hero paddle: a big skull and crossbones, with a flaming ball streaking behind it."""
         p = cls.pal(dark)
         d, comet = cls.ball(p, 368, 136, 42, 140, "bf", rot=10)
         paddle = ss_paddle(p, 236, 266, -12, 1.4, "skull", "b")
+        d2, extra = cls.small_balls(p, ((404, 392, 24, 160, "ball2"),))
         stars = cls.sparkles(p, ((396, 300, 18), (110, 126, 14), (420, 396, 10), (90, 330, 9)))
-        return scene(comet + paddle, top=stars, defs=cls.defs(p) + d)
+        return scene(comet + paddle, top=extra + stars, defs=cls.defs(p) + d + d2)
 
     @classmethod
     def external(cls, dark=False):
         """A striped paddle crossed with a skull paddle, and a flaming ball at their feet."""
         p = cls.pal(dark)
-        d, comet = cls.ball(p, 146, 388, 44, -30, "ef", rot=20, length=.9)
+        d, comet = cls.ball(p, 146, 388, 44, -30, "ef", rot=20, length=.9, fill=p.get("ball2"),
+                            hole=_shade(p["ball2"], .45) if "ball2" in p else None)
         paddles = ss_paddle(p, 296, 240, 24, 1.22, "stripes", "e1") + ss_paddle(p, 216, 240, -24, 1.22, "skull", "e2")
+        d2, extra = cls.small_balls(p, ((404, 150, 20, 200, "ball3"),))
         stars = cls.sparkles(p, ((420, 110, 16), (90, 100, 12), (430, 360, 10)))
-        return scene(paddles, top=comet + stars, defs=cls.defs(p) + d)
+        return scene(paddles, top=cls.holly(p, 256, 366, .8) + comet + extra + stars, defs=cls.defs(p) + d + d2)
 
     @classmethod
     def network(cls, dark=False):
@@ -1404,12 +1465,13 @@ class SkullStripes:
                + stars(((120, 200), (170, 120), (330, 110), (390, 240), (140, 330), (300, 400), (410, 330), (250, 170), (200, 420)), "#ffffff", 2.5))
         clip = '<clipPath id="ssw"><circle cx="256" cy="256" r="214"/></clipPath>'
         d, comet = cls.ball(p, 196, 312, 62, 142, "nf", rot=6)
+        d2, extra = cls.small_balls(p, ((350, 150, 22, 150, "ball3"), (370, 352, 26, 200, "ball2")))
         ring = f'<circle cx="256" cy="256" r="214" fill="none" stroke="{p["ring"]}" stroke-width="12"/>'
         if dark:
             ring = f'<g filter="url(#softglow)">{ring}</g>'
         spark = cls.sparkles(dict(p, star="#ffffff", dark=True), ((360, 170, 16), (150, 160, 10)))
-        return scene(win, top=f'<g clip-path="url(#ssw)">{comet}{spark}</g>' + ring,
-                     defs=cls.defs(p) + d + clip + rad("ssspace", [(0, p["space2"]), (1, p["space"])], cx=.6, cy=.35, r=.8))
+        return scene(win, top=f'<g clip-path="url(#ssw)">{extra}{comet}{spark}</g>' + ring,
+                     defs=cls.defs(p) + d + d2 + clip + rad("ssspace", [(0, p["space2"]), (1, p["space"])], cx=.6, cy=.35, r=.8))
 
     @classmethod
     def home(cls, dark=False):
@@ -1427,11 +1489,26 @@ class SkullStripes:
                  + f'<path d="M175 270V324M146 297H204M337 270V324M308 297H366" stroke="{p["wall"]}" stroke-width="4"/>')
         if dark:
             house += ''.join(f'<rect x="{x}" y="270" width="58" height="54" rx="6" fill="#fff" opacity=".35" filter="url(#bigglow)"/>' for x in (146, 308))
+        if p.get("holly"):
+            # A wreath on the door with a red bow.
+            house += ('<circle cx="256" cy="352" r="22" fill="none" stroke="#1f7a36" stroke-width="12"/>'
+                      + "".join(f'<circle cx="{256 + 22 * math.cos(math.radians(a)):.1f}" cy="{352 + 22 * math.sin(math.radians(a)):.1f}" r="3.5" fill="#d62828"/>'
+                                for a in range(0, 360, 45))
+                      + '<path d="M256 372 242 364V382ZM256 372 270 364V382Z" fill="#d62828"/><circle cx="256" cy="372" r="4" fill="#a8141a"/>')
+        bulbs = ""
+        if p.get("bulbs"):
+            # Fairy lights along both slopes of the roof.
+            cols = p["bulbs"]
+            spots = [(96 + k * 16, 236 - k * 11.6) for k in range(1, 10)] + [(416 - k * 16, 236 - k * 11.6) for k in range(1, 10)]
+            bulbs = "".join(f'<circle cx="{x:.1f}" cy="{y + 9:.1f}" r="6" fill="{cols[i % len(cols)]}"/>' for i, (x, y) in enumerate(spots))
+            bulbs = f'<path d="M98 245Q176 200 256 132Q336 200 414 245" fill="none" stroke="#1a3a22" stroke-width="2"/>' + bulbs
+            if dark:
+                bulbs = f'<g filter="url(#softglow)">{bulbs}</g>'
         flag = (f'<path d="M256 116V34" stroke="{p["edge"] if not dark else "#9a9aa2"}" stroke-width="6" stroke-linecap="round"/>'
                 '<path d="M259 36H372Q360 62 372 92H259Z" fill="#141416"/>'
-                + jolly(312, 62, .27, "#f6f5f0", "#141416"))
+                + jolly(312, 62, .27, "#f6f5f0", "#141416", hat=p.get("hat", False)))
         stars_ = cls.sparkles(p, ((420, 120, 16), (92, 140, 12)))
-        return scene(house + flag, top=stars_, defs=cls.defs(p))
+        return scene(house + flag, top=bulbs + stars_, defs=cls.defs(p))
 
     @classmethod
     def fav(cls, place, i, dark=False):
@@ -1448,6 +1525,47 @@ class SkullStripes:
                      defs=cls.defs(p) + d)
 
 
+class SkullStripesColor(SkullStripes):
+    """Skull & Stripes with colour on the paddle faces: red-and-white stripes and slate-blue faces under a
+    bone skull. Everything else (balls, flames, stars, the clubhouse) stays greyscale."""
+
+    @staticmethod
+    def pal(dark):
+        p = SkullStripes.pal(dark)
+        if dark:
+            p.update(face="#3d4a66", face2="#111827", dk="#334059", dk2="#0a0f1b", sface="#f2efe8", sface2="#c4bfb6",
+                     stripe="#d42a33", glyph="#ffffff")
+        else:
+            p.update(face="#5a6b8e", face2="#27324b", dk="#4a5a7a", dk2="#1a2234", sface="#fbfaf6", sface2="#d6d2ca",
+                     stripe="#d42a2e", glyph="#121214")
+        return p
+
+
+class SkullStripesXmas(SkullStripes):
+    """Skull & Stripes for Christmas, in full colour: candy-cane paddles, a skull in a Santa hat, holly where the
+    paddles cross, red, green and gold balls trailing orange flames. A navy starfield at night."""
+    balls = ["#d62828", "#2e9e4a", "#e8b730", "#c8102e", "#1f7a36", "#f0c53a", "#e04848"]
+
+    @staticmethod
+    def pal(dark):
+        p = SkullStripes.pal(dark)
+        p.update(hat=True, holly=True, flame=("#e2401c", "#ff9a2a", "#ffe38a"), ball2="#2e9e4a", ball3="#e8b730",
+                 bulbs=("#ff3b3b", "#3ddc84", "#ffd23f", "#4fa8ff"))
+        if dark:
+            p.update(face="#3a4258", face2="#121626", dk="#30384c", dk2="#0a0d18", sface="#f2efe8", sface2="#c4bfb6",
+                     stripe="#e0322e", edge="#070912", grip="#0c0e16", tapec="#5a6274", glyph="#ffffff",
+                     ball="#d62828", hole="#7a1010", star="#ffffff", space="#0a1128", space2="#1e2c56",
+                     ring="#e8b730", wall="#3a3040", wall2="#271f2c", roof="#8e1420", roof2="#e6e0d6",
+                     window="#ffd66b", door="#174f30", rim="#f4f4f4")
+        else:
+            p.update(face="#58637d", face2="#262c3c", dk="#4a5469", dk2="#1a1e2a", sface="#fdfcf8", sface2="#e0dbd2",
+                     stripe="#d42a2a", edge="#151826", grip="#1d2130", tapec="#c9ced8", glyph="#151826",
+                     ball="#d62828", hole="#7a1010", star="#d9a021", space="#0e1630", space2="#2a3d6e",
+                     ring="#e8b730", wall="#f1e6d2", wall2="#d9c8aa", roof="#c8102e", roof2="#fbfaf6",
+                     window="#ffd66b", door="#1f6b40")
+        return p
+
+
 def _shade(hex_colour, t):
     r, g, b = (int(hex_colour[k:k + 2], 16) for k in (1, 3, 5))
     return "#%02x%02x%02x" % tuple(round(v * (1 - t)) for v in (r, g, b))
@@ -1460,6 +1578,7 @@ THEME_PLACES = {
     "harvest": Harvest, "scifi-hud": SciFi, "synthwave-84": Synthwave, "neon-arcade": Neon,
     "green-phosphor": CRT, "8-bit-pixel": Pixel, "platinum-classic": Platinum, "nineties-desktop": Nineties,
     "aqua-gloss": Aqua, "pickleball": Pickleball, "skull-and-stripes": SkullStripes,
+    "skull-and-stripes-color": SkullStripesColor, "skull-and-stripes-christmas": SkullStripesXmas,
 }
 
 

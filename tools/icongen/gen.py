@@ -386,16 +386,16 @@ def pickleball(cat, dark=False):
                defs=defs, top=top, scale=1.2)
 
 
-def skulls(cat, dark=False):
+def skulls(cat, dark=False, S=places.SkullStripes):
     """A hazard-striped paddle crossed behind a plain one that carries the symbol (a skull and crossbones on the
     plain folder), with a flaming ball at their feet. Greyscale: silver and bone by day, black paddles with
-    white-hot flames and stars by night."""
-    S = places.SkullStripes
+    white-hot flames and stars by night. `S` is the palette class: the colour and Christmas variants pass theirs
+    (the Christmas one adds a Santa hat on the skull and holly where the grips cross)."""
     p = S.pal(dark)
     kind = "skull" if cat == "folder" else "plain"
     paddles = places.ss_paddle(p, 288, 300, 20, 1, "stripes", "b") + places.ss_paddle(p, 228, 280, -14, 1.12, kind, "f")
     d, comet = S.ball(p, 344, 384, 36, 135, "cf", rot=14, length=.85)
-    top = comet + S.sparkles(p, ((150, 180, 12), (380, 200, 9)))
+    top = S.holly(p, 252, 380, .62) + comet + S.sparkles(p, ((150, 180, 12), (380, 200, 9)))
     # The content symbol is a die-cut sticker on the front paddle: big, outlined and lifted off the face.
     if dark:
         sticker = sticker_filter("sticker", p["eye"], "#000", .6, glow="#ffffff")
@@ -453,6 +453,12 @@ THEMES = [
          description="Paddles and perforated balls; a floodlit night court in dark mode."),
     dict(id="skull-and-stripes", name="Skull & Stripes", group="Sports", build=skulls, native_dark=True,
          description="Skull and hazard-striped paddles with flaming balls; deep space at night."),
+    dict(id="skull-and-stripes-color", name="Skull & Stripes Color", group="Sports", native_dark=True,
+         build=lambda cat, dark=False: skulls(cat, dark, places.SkullStripesColor),
+         description="Skull & Stripes with red-and-white striped and slate-blue paddle faces."),
+    dict(id="skull-and-stripes-christmas", name="Skull & Stripes Christmas", group="Holidays", native_dark=True,
+         build=lambda cat, dark=False: skulls(cat, dark, places.SkullStripesXmas),
+         description="Candy-cane paddles, a skull in a Santa hat, holly and flaming red, green and gold balls."),
 ]
 
 

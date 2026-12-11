@@ -179,6 +179,13 @@ window.HYPERICON = {
    "flair": true
   },
   {
+   "id": "skull-and-stripes-christmas",
+   "name": "Skull & Stripes Christmas",
+   "group": "Holidays",
+   "description": "Candy-cane paddles, a skull in a Santa hat, holly and flaming red, green and gold balls.",
+   "flair": true
+  },
+  {
    "id": "thanksgiving",
    "name": "Thanksgiving",
    "group": "Holidays",
@@ -267,6 +274,13 @@ window.HYPERICON = {
    "name": "Skull & Stripes",
    "group": "Sports",
    "description": "Skull and hazard-striped paddles with flaming balls; deep space at night.",
+   "flair": true
+  },
+  {
+   "id": "skull-and-stripes-color",
+   "name": "Skull & Stripes Color",
+   "group": "Sports",
+   "description": "Skull & Stripes with red-and-white striped and slate-blue paddle faces.",
    "flair": true
   }
  ]
