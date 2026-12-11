@@ -401,8 +401,11 @@ def skulls(cat, dark=False, S=places.SkullStripes):
         sticker = sticker_filter("sticker", p["eye"], "#000", .6, glow="#ffffff")
     else:
         sticker = sticker_filter("sticker", p["bone"], "#000", .45)
-    return art(cat, paddles, glyph=p["glyph"], gfilter="sticker", gcenter=(221, 252), gsize=124,
-               defs=S.defs(p) + d + sticker, top=top, scale=1.2)
+    sd, glyph = S.symbol_fill(cat, dark, "symcol")
+    if glyph == "#ffffff":  # no colours of its own: the palette's ink
+        sd, glyph = "", p["glyph"]
+    return art(cat, paddles, glyph=glyph, gfilter="sticker", gcenter=(221, 252), gsize=124,
+               defs=S.defs(p) + d + sticker + sd, top=top, scale=1.2)
 
 
 # `night` is the theme's dark-appearance palette (see night.py). Themes with `native_dark` draw their dark
@@ -455,7 +458,7 @@ THEMES = [
          description="Skull and hazard-striped paddles with flaming balls; deep space at night."),
     dict(id="skull-and-stripes-color", name="Skull & Stripes Color", group="Sports", native_dark=True,
          build=lambda cat, dark=False: skulls(cat, dark, places.SkullStripesColor),
-         description="Skull & Stripes with red-and-white striped and slate-blue paddle faces."),
+         description="Skull & Stripes with the folder's symbol in colour."),
     dict(id="skull-and-stripes-christmas", name="Skull & Stripes Christmas", group="Holidays", native_dark=True,
          build=lambda cat, dark=False: skulls(cat, dark, places.SkullStripesXmas),
          description="Candy-cane paddles, a skull in a Santa hat, holly and flaming red, green and gold balls."),

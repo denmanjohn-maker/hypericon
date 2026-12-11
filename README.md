@@ -47,7 +47,7 @@ Requires macOS 14 or later. Runs on Apple silicon and Intel.
 | Aqua Gloss | A glossy pinstriped gel badge |
 | Pickleball | A paddle with the symbol on its face and a perforated ball |
 | Skull & Stripes | A hazard-striped paddle crossed with one carrying the symbol, and a flaming ball, all in black and white |
-| Skull & Stripes Color | Skull & Stripes with red-and-white striped and slate-blue paddle faces |
+| Skull & Stripes Color | Skull & Stripes with the folder's symbol in colour; everything else stays black and white |
 | Skull & Stripes Christmas | Candy-cane and slate paddles with a skull in a Santa hat, holly where they cross, and flaming red, green and gold balls |
 
 In dark mode each theme switches to a night palette: darker folders, deeper colours, and lights that still glow (candle-lit pumpkins, neon, CRT screens). Pickleball moves to a floodlit night court. Skull & Stripes goes from silver and bone to black paddles in deep space with white-hot flames. Skull & Stripes Christmas keeps its colour at night, with glowing paddle edges, orange flames and fairy lights on the clubhouse.
