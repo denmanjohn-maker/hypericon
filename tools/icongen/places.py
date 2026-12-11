@@ -1520,25 +1520,58 @@ class SkullStripes:
             c = _shade(c, .08)
         d, comet = cls.ball(p, 302, 302, 136, 45, "ff", rot=i * 11, length=.62, fill=c, hole=hole)
         ink = "#16161a" if not dark else "#050506"
+        sd, fill = cls.symbol_fill(place, dark, "favsym")
         return scene(comet, top=f'<circle cx="302" cy="308" r="82" fill="{ink}" opacity=".88"/>'
-                     + sym(place, 302, 308, 104, "#ffffff", "softglow" if dark else "gshadow"),
-                     defs=cls.defs(p) + d)
+                     + sym(place, 302, 308, 104, fill, "softglow" if dark else "gshadow"),
+                     defs=cls.defs(p) + d + sd)
+
+    @classmethod
+    def symbol_fill(cls, key, dark, gid):
+        """The fill for a symbol: (defs, fill). Plain white here; the Color variant gives each symbol its colours."""
+        return "", "#ffffff"
+
+
+# Colours for the symbols in Skull & Stripes Color: a top and bottom colour for each folder type and favorite (the
+# same colour twice for a one-colour symbol). Dark mode lightens them so they glow on the night paddles.
+SYMBOL_COLOURS = {
+    "git": ("#f4511e", "#d84315"), "xcode": ("#ff8a3d", "#e8401c"), "node": ("#66bb4a", "#2e7d32"),
+    "python": ("#3572a5", "#ffc81f"), "rust": ("#e0782c", "#9a3d0e"), "go": ("#29c4e8", "#0288d1"),
+    "java": ("#f08a1c", "#4a7aa8"), "dotnet": ("#9a5cf0", "#5a2bd4"), "docker": ("#3aa6f2", "#1d63ed"),
+    "kubernetes": ("#4a82ee", "#1f4fc0"), "terraform": ("#9a62de", "#5c2d91"), "ci": ("#1fc4b4", "#00796b"),
+    "documents": ("#3b8ce0", "#185abd"), "spreadsheets": ("#2fba74", "#107c41"), "presentations": ("#f2703a", "#c43e1c"),
+    "pdf": ("#f04a46", "#b71c1c"), "images": ("#ffb020", "#e8306e"), "music": ("#f0508a", "#9a3fd0"),
+    "video": ("#a03ad0", "#4a2fb0"), "code": ("#1ec8e0", "#3f51b5"), "archives": ("#c49a6c", "#7a5232"),
+    "fonts": ("#f06292", "#c2185b"), "books": ("#ffc02a", "#f07c00"), "design": ("#ff4a9a", "#7c4dff"),
+    "data": ("#30d0e0", "#00838f"), "web": ("#3ac0fa", "#0277bd"),
+    "desktop": ("#4aa8f5", "#1565c0"), "downloads": ("#5ccf60", "#2e7d32"), "applications": ("#ff7a3a", "#a43fd0"),
+}
+SYMBOL_COLOURS.update(pictures=SYMBOL_COLOURS["images"], movies=SYMBOL_COLOURS["video"])
+# Pairs that would blend to mud (blue into yellow) are split sharply across the middle instead.
+SYMBOL_SPLIT = {"python", "java", "images", "pictures", "applications"}
+
+
+def _tint(hex_colour, t):
+    """Mixes a colour `t` of the way toward white."""
+    r, g, b = (int(hex_colour[k:k + 2], 16) for k in (1, 3, 5))
+    return "#%02x%02x%02x" % tuple(round(v + (255 - v) * t) for v in (r, g, b))
+
+
+def symbol_gradient(key, dark, gid):
+    """A top-to-bottom gradient in `key`'s symbol colours. Returns (defs, fill), or None if it has none."""
+    if key not in SYMBOL_COLOURS:
+        return None
+    c1, c2 = (_tint(c, .25) if dark else c for c in SYMBOL_COLOURS[key])
+    stops = [(0, c1), (.5, c1), (.5, c2), (1, c2)] if key in SYMBOL_SPLIT else [(0, c1), (1, c2)]
+    return lin(gid, stops), f"url(#{gid})"
 
 
 class SkullStripesColor(SkullStripes):
-    """Skull & Stripes with colour on the paddle faces: red-and-white stripes and slate-blue faces under a
-    bone skull. Everything else (balls, flames, stars, the clubhouse) stays greyscale."""
+    """Skull & Stripes with the symbols in colour: each folder type's symbol on the front paddle and each favorite's
+    symbol on its ball has colours of its own (SYMBOL_COLOURS). Everything else is the greyscale original."""
 
-    @staticmethod
-    def pal(dark):
-        p = SkullStripes.pal(dark)
-        if dark:
-            p.update(face="#3d4a66", face2="#111827", dk="#334059", dk2="#0a0f1b", sface="#f2efe8", sface2="#c4bfb6",
-                     stripe="#d42a33", glyph="#ffffff")
-        else:
-            p.update(face="#5a6b8e", face2="#27324b", dk="#4a5a7a", dk2="#1a2234", sface="#fbfaf6", sface2="#d6d2ca",
-                     stripe="#d42a2e", glyph="#121214")
-        return p
+    @classmethod
+    def symbol_fill(cls, key, dark, gid):
+        return symbol_gradient(key, dark, gid) or super().symbol_fill(key, dark, gid)
 
 
 class SkullStripesXmas(SkullStripes):

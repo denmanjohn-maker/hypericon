@@ -280,7 +280,7 @@ window.HYPERICON = {
    "id": "skull-and-stripes-color",
    "name": "Skull & Stripes Color",
    "group": "Sports",
-   "description": "Skull & Stripes with red-and-white striped and slate-blue paddle faces.",
+   "description": "Skull & Stripes with the folder's symbol in colour.",
    "flair": true
   }
  ]
